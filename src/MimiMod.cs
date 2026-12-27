@@ -239,6 +239,7 @@ public partial class SuperBattleBalls : MelonMod
 
     // Master switch — replaces the old `weaponAssistEnabled` bool.
     private AimbotMode aimbotMode = AimbotMode.Off;
+    private AimbotMode lastAimbotMode = AimbotMode.Off;   // what the aim key turns back on
 
     // Target selection
     private TargetSelectionMode targetSelectionMode = TargetSelectionMode.BestScore;

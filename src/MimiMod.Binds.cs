@@ -57,7 +57,7 @@ public partial class SuperBattleBalls
         RegisterBind("shield", "Force Shield", shieldToggleKey, BindActivationMode.Toggle, true, on => { if (shieldForcedOn != on) ToggleForcedShield(); });
         RegisterBind("weapon_aim", "Weapon Aimbot", weaponAssistToggleKey, BindActivationMode.Toggle, true, on =>
         {
-            if (on && aimbotMode == AimbotMode.Off) SetAimbotMode(AimbotMode.Legit);
+            if (on && aimbotMode == AimbotMode.Off) ToggleWeaponAssist();
             else if (!on && aimbotMode != AimbotMode.Off) SetAimbotMode(AimbotMode.Off);
         });
         RegisterBind("mine_assist", "Mine Pre-Arm", mineAssistToggleKey, BindActivationMode.Toggle, false, on => { if (mineAssistEnabled != on) ToggleMineAssist(); });

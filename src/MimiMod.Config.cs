@@ -82,6 +82,7 @@ public partial class SuperBattleBalls
         configuredBindModes.Clear();
 
         if (aimbotMode != AimbotMode.Off) ApplyAimbotMode(AimbotMode.Off);
+        lastAimbotMode = AimbotMode.Off;
         targetSelectionMode = TargetSelectionMode.BestScore;
         fovCircleShow = true;
         weaponAutoFireEnabled = false;
@@ -418,7 +419,9 @@ public partial class SuperBattleBalls
         builder.AppendLine("impact_preview_width=" + impactPreviewTextureWidth.ToString(CultureInfo.InvariantCulture));
         builder.AppendLine("impact_preview_height=" + impactPreviewTextureHeight.ToString(CultureInfo.InvariantCulture));
         builder.AppendLine();
-        builder.AppendLine("aimbot_mode=" + aimbotMode);
+        // A hold bind is off whenever its key is up, so save what the key turns on.
+        bool aimFollowsKey = ConfiguredBindMode("weapon_aim") != BindActivationMode.Toggle;
+        builder.AppendLine("aimbot_mode=" + (aimFollowsKey ? lastAimbotMode : aimbotMode));
         builder.AppendLine("aimbot_target_selection=" + targetSelectionMode);
         builder.AppendLine("aimbot_fov_circle=" + (fovCircleShow ? "true" : "false"));
         builder.AppendLine("aimbot_auto_fire=" + (weaponAutoFireEnabled ? "true" : "false"));

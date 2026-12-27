@@ -369,7 +369,14 @@ public partial class SuperBattleBalls
         // finer control.
         if (aimbotMode == AimbotMode.Off)
         {
-            SetAimbotMode(AimbotMode.Legit);  // default enable = legit
+            AimbotMode mode = lastAimbotMode;
+            // Custom applies no preset, so tuned options survive the key.
+            SetAimbotMode(mode == AimbotMode.Off ? AimbotMode.Legit : AimbotMode.Custom);
+            if (mode != AimbotMode.Off)
+            {
+                lastAimbotMode = mode;
+                if (aimbotMode != AimbotMode.Off) aimbotMode = mode;
+            }
         }
         else
         {
@@ -397,6 +404,7 @@ public partial class SuperBattleBalls
     {
         AimbotMode prev = aimbotMode;
         aimbotMode = mode;
+        if (mode != AimbotMode.Off) lastAimbotMode = mode;
         weaponAssistRuntimeEnabled = (mode != AimbotMode.Off);
         // E28b: reset smoothing + sticky-lock state on mode change so we
         // don't carry stale aim across enable/disable cycles.
