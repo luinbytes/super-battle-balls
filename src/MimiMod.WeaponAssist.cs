@@ -242,24 +242,8 @@ public partial class SuperBattleBalls
     // AlignWithCameraImmediately" branch in the Shoot coroutine is skipped.
     //
     // Signature must match the patched method: `(float maxDistance, int layerMask, ref float localYaw)` + `ref Vector3 __result`.
-    private static double weaponAimPostfixLastLogTime;
-    private static int weaponAimPostfixCallCount;
-    private static bool weaponAimPostfixEverCalled;
     private static void WeaponAssistGetFirearmAimPointPostfix(ref Vector3 __result, ref float localYaw)
     {
-        weaponAimPostfixEverCalled = true;
-        weaponAimPostfixCallCount++;
-
-        // Rate-limited diagnostic: once per second, log whether we're actually
-        // overriding. This is how we confirm the patch fires at all.
-        double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
-        if (now - weaponAimPostfixLastLogTime > 1.0)
-        {
-            weaponAimPostfixLastLogTime = now;
-            MelonLogger.Msg($"[SuperBattleBalls] Aimbot postfix hit — calls/s={weaponAimPostfixCallCount} runtimeEnabled={weaponAssistRuntimeEnabled} overrideValid={weaponAssistOverrideAimValid}");
-            weaponAimPostfixCallCount = 0;
-        }
-
         if (!weaponAssistRuntimeEnabled) return;
         if (!weaponAssistOverrideAimValid) return;
         __result = weaponAssistOverrideAim;
@@ -385,7 +369,14 @@ public partial class SuperBattleBalls
         // finer control.
         if (aimbotMode == AimbotMode.Off)
         {
-            SetAimbotMode(AimbotMode.Legit);  // default enable = legit
+            AimbotMode mode = lastAimbotMode;
+            // Custom applies no preset, so tuned options survive the key.
+            SetAimbotMode(mode == AimbotMode.Off ? AimbotMode.Legit : AimbotMode.Custom);
+            if (mode != AimbotMode.Off)
+            {
+                lastAimbotMode = mode;
+                if (aimbotMode != AimbotMode.Off) aimbotMode = mode;
+            }
         }
         else
         {
@@ -395,8 +386,25 @@ public partial class SuperBattleBalls
 
     internal void SetAimbotMode(AimbotMode mode)
     {
+        ApplyAimbotMode(mode);
+
+        if (mode != AimbotMode.Off)
+        {
+            try { EnsureWeaponAssistReflectionInitialized(); }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[SuperBattleBalls] Weapon assist init threw {ex.GetType().Name}: {ex.Message} — reverting to Off");
+                aimbotMode = AimbotMode.Off;
+                weaponAssistRuntimeEnabled = false;
+            }
+        }
+    }
+
+    private void ApplyAimbotMode(AimbotMode mode)
+    {
         AimbotMode prev = aimbotMode;
         aimbotMode = mode;
+        if (mode != AimbotMode.Off) lastAimbotMode = mode;
         weaponAssistRuntimeEnabled = (mode != AimbotMode.Off);
         // E28b: reset smoothing + sticky-lock state on mode change so we
         // don't carry stale aim across enable/disable cycles.
@@ -421,7 +429,6 @@ public partial class SuperBattleBalls
                 aimbotSmoothingCurve = AimbotSmoothingCurve.EaseOut;
                 targetSelectionMode = TargetSelectionMode.ClosestToCrosshair;
                 weaponAutoFireEnabled = false;            // manual fire
-                aimbotActivation = AimbotActivation.Always;
                 weaponAssistVisibilityCheck = false;      // E28b: disable LOS until self-collision is fixed
                 weaponAssistSkipProtected = true;
                 aimbotStickyLockMs = 250f;
@@ -436,7 +443,6 @@ public partial class SuperBattleBalls
                 targetSelectionMode = TargetSelectionMode.BestScore;
                 weaponAutoFireEnabled = false;            // OFF by default — user opts in
                 weaponAutoFireMinIntervalSec = 0.2f;      // 5 shots/sec when enabled
-                aimbotActivation = AimbotActivation.Always;
                 weaponAssistVisibilityCheck = false;
                 weaponAssistSkipProtected = true;
                 aimbotStickyLockMs = 50f;
@@ -448,17 +454,6 @@ public partial class SuperBattleBalls
             case AimbotMode.Off:
                 // Keep current settings — user is managing them manually.
                 break;
-        }
-
-        if (mode != AimbotMode.Off)
-        {
-            try { EnsureWeaponAssistReflectionInitialized(); }
-            catch (Exception ex)
-            {
-                MelonLogger.Warning($"[SuperBattleBalls] Weapon assist init threw {ex.GetType().Name}: {ex.Message} — reverting to Off");
-                aimbotMode = AimbotMode.Off;
-                weaponAssistRuntimeEnabled = false;
-            }
         }
     }
 
@@ -512,9 +507,7 @@ public partial class SuperBattleBalls
     /// through to vanilla behaviour.
     /// </summary>
     private double weaponAssistLastLogTime;
-    private int weaponAssistEvalFrames;
     private int weaponAssistEvalValidWeapon;
-    private int weaponAssistEvalHaveTargets;
     private int weaponAssistEvalFoundInCone;
     private int weaponAssistLastTargetCount;
     private bool weaponAssistLastLoggedActiveState;
@@ -523,17 +516,10 @@ public partial class SuperBattleBalls
         weaponAssistOverrideAimValid = false;
 
         if (aimbotMode == AimbotMode.Off) return;
-        if (!weaponAssistReflectionAvailable) return;
         if (playerGolfer == null || playerMovement == null) return;
+        EnsureWeaponAssistReflectionInitialized(); // a mode restored from config has not done this yet
+        if (!weaponAssistReflectionAvailable) return;
 
-        // E28: activation mode — LEGIT typically wants hold-to-aim, RAGE
-        // wants always-on. Check the HoldKey state if HoldKey mode active.
-        if (aimbotActivation == AimbotActivation.HoldKey)
-        {
-            if (!IsAimbotActivationKeyHeld()) return;
-        }
-
-        weaponAssistEvalFrames++;
 
         // Only supply a target when the local player is actually holding a
         // weapon; otherwise we'd hijack the golf swing aim too (GetFirearmAimPoint
@@ -559,9 +545,7 @@ public partial class SuperBattleBalls
                     $"targets={weaponAssistLastTargetCount} inCone/s={weaponAssistEvalFoundInCone} " +
                     $"item={GetLocalPlayerEquippedItemType()}");
             }
-            weaponAssistEvalFrames = 0;
             weaponAssistEvalValidWeapon = 0;
-            weaponAssistEvalHaveTargets = 0;
             weaponAssistEvalFoundInCone = 0;
         }
 
@@ -585,7 +569,6 @@ public partial class SuperBattleBalls
             int countThisFrame = 0;
             foreach (object _ in lockOnTargets) countThisFrame++;
             weaponAssistLastTargetCount = countThisFrame;
-            if (countThisFrame > 0) weaponAssistEvalHaveTargets++;
 
             float coneDot = Mathf.Cos(weaponAssistConeAngleDeg * Mathf.Deg2Rad);
             float maxRangeSq = weaponAssistMaxRange * weaponAssistMaxRange;
@@ -828,9 +811,6 @@ public partial class SuperBattleBalls
     // yet tagged MainCamera on certain maps).
     private PropertyInfo cachedGameManagerCameraProperty;
     private bool cachedGameManagerCameraPropertyResolved;
-    private int legitRotateCallCount;
-    private double legitRotateLastLogTime;
-    private bool legitRotateEverLoggedSuccess;
     private bool legitRotateLoggedOrbitNull;
     private bool legitRotateLoggedSettersNull;
     private bool legitRotateLoggedCamNull;
@@ -925,25 +905,6 @@ public partial class SuperBattleBalls
             {
                 cachedOrbitForceUpdateMethod.Invoke(orbitModule, null);
             }
-
-            legitRotateCallCount++;
-            double logNow = Time.realtimeSinceStartupAsDouble;
-            if (!legitRotateEverLoggedSuccess)
-            {
-                legitRotateEverLoggedSuccess = true;
-                legitRotateLastLogTime = logNow;
-                MelonLogger.Msg($"[SuperBattleBalls] Legit aim ACTIVE — first SetYaw/SetPitch invoke succeeded. " +
-                    $"curYaw={curYaw:F1} tgtYaw={targetYaw:F1} curPitch={curPitch:F1} tgtPitch={targetPitch:F1} " +
-                    $"newYaw={newYaw:F1} newPitch={newPitch:F1} t={t:F3} camPos=({camPos.x:F1},{camPos.y:F1},{camPos.z:F1})");
-            }
-            else if (logNow - legitRotateLastLogTime > 2.0)
-            {
-                legitRotateLastLogTime = logNow;
-                MelonLogger.Msg($"[SuperBattleBalls] Legit aim tick — calls/2s={legitRotateCallCount} " +
-                    $"tgtYaw={targetYaw:F1} curYaw={curYaw:F1} Δ={Mathf.DeltaAngle(curYaw, targetYaw):F1}° " +
-                    $"tgtPitch={targetPitch:F1} curPitch={curPitch:F1}");
-                legitRotateCallCount = 0;
-            }
         }
         catch (Exception ex)
         {
@@ -995,16 +956,8 @@ public partial class SuperBattleBalls
 
     private IEnumerable EnumerateActiveLockOnTargets()
     {
-        // E26: Originally walked `LockOnTargetUiManager.activeTargets` which
-        // is only populated with targets the game currently renders a lock-on
-        // marker for. In a normal gameplay scenario the dict is often empty
-        // even when there ARE enemies/dummies in the scene — we'd never find
-        // a target and the aimbot would silently no-op.
-        //
-        // Fix: scan ALL `LockOnTarget` MonoBehaviour instances in the scene
-        // directly. That's every registered lock-on-able entity: enemies,
-        // dummies, mines, coins, etc. Cheaper than you'd think — there are
-        // typically <20 in a lobby. Then our cone + range filter narrows it.
+        // Scan every LockOnTarget in the scene: LockOnTargetUiManager.activeTargets
+        // only holds targets with a drawn marker, so it is often empty.
         if (cachedLockOnTargetType == null) return null;
 
         UnityEngine.Object[] targets;
@@ -1115,17 +1068,12 @@ public partial class SuperBattleBalls
     //   - weaponAssistTargetPlayers: match any transform owning a PlayerInfo
     //   - weaponAssistTargetDummies: match any TargetDummy component
     //   - weaponAssistTargetMines:   match any Landmine component
-    // Unknown types (coins, pickups, etc.) default to ALLOWED so we don't
-    // silently exclude everything new. Uses GetComponentInParent so targets
-    // whose LockOnTarget sits on a child collider still resolve correctly.
+    // Unknown types (coins, pickups, etc.) are rejected. Uses GetComponentInParent so
+    // targets whose LockOnTarget sits on a child collider still resolve correctly.
     private bool IsTargetTypeAllowed(object targetObj)
     {
         var comp = targetObj as Component;
         if (comp == null) return true;
-        GameObject go;
-        try { go = comp.gameObject; }
-        catch { return true; }
-        if (go == null) return true;
 
         bool isDummy = false;
         bool isMine = false;
@@ -1193,22 +1141,6 @@ public partial class SuperBattleBalls
         {
             return true;  // fail-open
         }
-    }
-
-    // E28: check activation key for HoldKey mode. Supports keyboard keys
-    // (aimbotActivationKey) and mouse4/mouse5 buttons via the new input system.
-    private bool IsAimbotActivationKeyHeld()
-    {
-        try
-        {
-            var kb = UnityEngine.InputSystem.Keyboard.current;
-            var ms = UnityEngine.InputSystem.Mouse.current;
-            if (aimbotActivationKeyIsMouse4 && ms != null) return ms.backButton.isPressed;
-            if (aimbotActivationKeyIsMouse5 && ms != null) return ms.forwardButton.isPressed;
-            if (kb != null && aimbotActivationKey != Key.None) return kb[aimbotActivationKey].isPressed;
-        }
-        catch { }
-        return false;
     }
 
     private bool IsLocalPlayerHoldingAimableWeapon()

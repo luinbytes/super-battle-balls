@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 
@@ -38,14 +37,12 @@ public partial class SuperBattleBalls
         public BindActivationMode Mode;
         public bool SupportsHoldModes;  // if false, GUI hides Hold/Released
         public Action<bool> OnStateChange; // called when derived state flips
-        public bool StateOwnedByBind;   // true for Hold/Released — we drive it
         public bool LastDerivedState;
     }
 
     private readonly Dictionary<string, BindInfo> binds = new Dictionary<string, BindInfo>();
     private bool bindsRegistered;
     private string listeningBindName;           // non-null → capturing next key
-    private double listeningBindStartedAt;
 
     internal void EnsureBindsRegistered()
     {
@@ -60,11 +57,30 @@ public partial class SuperBattleBalls
         RegisterBind("shield", "Force Shield", shieldToggleKey, BindActivationMode.Toggle, true, on => { if (shieldForcedOn != on) ToggleForcedShield(); });
         RegisterBind("weapon_aim", "Weapon Aimbot", weaponAssistToggleKey, BindActivationMode.Toggle, true, on =>
         {
-            if (on && aimbotMode == AimbotMode.Off) SetAimbotMode(AimbotMode.Legit);
+            if (on && aimbotMode == AimbotMode.Off) ToggleWeaponAssist();
             else if (!on && aimbotMode != AimbotMode.Off) SetAimbotMode(AimbotMode.Off);
         });
         RegisterBind("mine_assist", "Mine Pre-Arm", mineAssistToggleKey, BindActivationMode.Toggle, false, on => { if (mineAssistEnabled != on) ToggleMineAssist(); });
         RegisterBind("bunnyhop", "Bunnyhop", bunnyhopToggleKey, BindActivationMode.Toggle, true, on => { if (bunnyhopEnabled != on) ToggleBunnyhop(); });
+        SyncBindsWithConfig();
+    }
+
+    // Puts the loaded modes on the binds. Does nothing until they are registered.
+    private void SyncBindsWithConfig()
+    {
+        foreach (BindInfo info in binds.Values)
+        {
+            if (info.SupportsHoldModes) SetBindMode(info, ConfiguredBindMode(info.Name));
+        }
+
+        // A restored aimbot is on before its key was pressed. A toggle's first press must turn it
+        // off, and a hold bind must start off until its key is held.
+        BindInfo aim;
+        if (binds.TryGetValue("weapon_aim", out aim))
+        {
+            if (aim.Mode == BindActivationMode.Hold && aimbotMode != AimbotMode.Off) ApplyAimbotMode(AimbotMode.Off);
+            aim.LastDerivedState = aimbotMode != AimbotMode.Off;
+        }
     }
 
     private void RegisterBind(string name, string display, Key initialKey, BindActivationMode initialMode, bool supportsHold, Action<bool> onChange)
@@ -77,16 +93,8 @@ public partial class SuperBattleBalls
             Mode = initialMode,
             SupportsHoldModes = supportsHold,
             OnStateChange = onChange,
-            StateOwnedByBind = initialMode != BindActivationMode.Toggle,
             LastDerivedState = false,
         };
-    }
-
-    internal BindInfo GetBind(string name)
-    {
-        EnsureBindsRegistered();
-        BindInfo info;
-        return binds.TryGetValue(name, out info) ? info : null;
     }
 
     internal IEnumerable<BindInfo> AllBinds()
@@ -98,7 +106,6 @@ public partial class SuperBattleBalls
     internal void BeginRebind(string name)
     {
         listeningBindName = name;
-        listeningBindStartedAt = Time.realtimeSinceStartupAsDouble;
         MelonLoader.MelonLogger.Msg($"[SuperBattleBalls] Rebind: listening for next key for '{name}'...");
     }
 
@@ -112,8 +119,7 @@ public partial class SuperBattleBalls
         listeningBindName = null;
     }
 
-    // Called every frame from HandleKeyboardShortcuts. Replaces the
-    // per-bind WasConfiguredKeyPressed calls with a unified state machine.
+    // Called every frame from HandleKeyboardShortcuts.
     internal void TickBinds()
     {
         EnsureBindsRegistered();
@@ -167,6 +173,8 @@ public partial class SuperBattleBalls
             ButtonControl ctrl = null;
             try { ctrl = kb[info.Key]; } catch { continue; }
             if (ctrl == null) continue;
+            // A saved Released bind is "on" from launch, before the features have a player to act on.
+            if (info.Mode != BindActivationMode.Toggle && (playerGolfer == null || playerMovement == null)) continue;
 
             bool desiredState;
             switch (info.Mode)
@@ -206,20 +214,20 @@ public partial class SuperBattleBalls
     }
 
     // Mirror the captured key back into the legacy Key fields so other
-    // code that still reads them directly stays in sync.
+    // code that still reads them directly, and SAVE CONFIG, stay in sync.
     private void SyncLegacyKeyField(string name, Key k)
     {
         switch (name)
         {
-            case "settings_gui": settingsGuiKey = k; settingsGuiKeyLabel = k.ToString(); break;
-            case "assist": assistToggleKey = k; assistToggleKeyLabel = k.ToString(); break;
-            case "coffee": coffeeBoostKey = k; coffeeBoostKeyLabel = k.ToString(); break;
-            case "nearest_ball": nearestBallModeKey = k; nearestBallModeKeyLabel = k.ToString(); break;
-            case "unlock_cosmetics": unlockAllCosmeticsKey = k; unlockAllCosmeticsKeyLabel = k.ToString(); break;
-            case "shield": shieldToggleKey = k; shieldToggleKeyLabel = k.ToString(); break;
-            case "weapon_aim": weaponAssistToggleKey = k; weaponAssistToggleKeyLabel = k.ToString(); break;
-            case "mine_assist": mineAssistToggleKey = k; mineAssistToggleKeyLabel = k.ToString(); break;
-            case "bunnyhop": bunnyhopToggleKey = k; bunnyhopToggleKeyLabel = k.ToString(); break;
+            case "settings_gui": settingsGuiKey = k; settingsGuiKeyName = settingsGuiKeyLabel = k.ToString(); break;
+            case "assist": assistToggleKey = k; assistToggleKeyName = assistToggleKeyLabel = k.ToString(); break;
+            case "coffee": coffeeBoostKey = k; coffeeBoostKeyName = coffeeBoostKeyLabel = k.ToString(); break;
+            case "nearest_ball": nearestBallModeKey = k; nearestBallModeKeyName = nearestBallModeKeyLabel = k.ToString(); break;
+            case "unlock_cosmetics": unlockAllCosmeticsKey = k; unlockAllCosmeticsKeyName = unlockAllCosmeticsKeyLabel = k.ToString(); break;
+            case "shield": shieldToggleKey = k; shieldToggleKeyName = shieldToggleKeyLabel = k.ToString(); break;
+            case "weapon_aim": weaponAssistToggleKey = k; weaponAssistToggleKeyName = weaponAssistToggleKeyLabel = k.ToString(); break;
+            case "mine_assist": mineAssistToggleKey = k; mineAssistToggleKeyName = mineAssistToggleKeyLabel = k.ToString(); break;
+            case "bunnyhop": bunnyhopToggleKey = k; bunnyhopToggleKeyName = bunnyhopToggleKeyLabel = k.ToString(); break;
         }
     }
 }

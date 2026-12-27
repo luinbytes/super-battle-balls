@@ -39,5 +39,4 @@ namespace TMPro
     }
 
     public class TextMeshProUGUI : TMP_Text { }
-    public class TextMeshPro : TMP_Text { }
 }

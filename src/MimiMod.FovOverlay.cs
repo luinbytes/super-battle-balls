@@ -17,7 +17,7 @@ public partial class SuperBattleBalls
     // DrawTexture. The texture is cached and regenerated only when the
     // resolution or tint changes.
 
-    // User-controllable fields (declared here; referenced by GUI)
+    // User-controllable fields
     internal bool fovCircleShow = true;
     internal Color fovCircleColor = new Color(0.35f, 0.65f, 1f, 0.75f);  // COL_ACCENT-ish
     internal int fovCircleThicknessPx = 2;

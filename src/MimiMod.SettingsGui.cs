@@ -22,7 +22,6 @@ public partial class SuperBattleBalls
 
     private Rect settingsWindowRect = new Rect(60f, 60f, 620f, 580f);
     private Vector2 settingsScrollPosition = Vector2.zero;
-    private bool settingsGuiStylesDirty = true;
 
     // Styles
     private GUIStyle cachedWindowStyle;
@@ -37,7 +36,6 @@ public partial class SuperBattleBalls
     private GUIStyle cachedCardStyle;
     private GUIStyle cachedLabelStyle;
     private GUIStyle cachedMutedLabelStyle;
-    private GUIStyle cachedValueLabelStyle;
     private GUIStyle cachedButtonStyle;
     private GUIStyle cachedBigButtonStyle;
     private GUIStyle cachedChipOnStyle;
@@ -53,12 +51,9 @@ public partial class SuperBattleBalls
     private Texture2D texBgCard;
     private Texture2D texBgTitleBar;
     private Texture2D texAccentBlue;
-    private Texture2D texAccentBlueDim;
     private Texture2D texTabActive;
     private Texture2D texTabHover;
     private Texture2D texStatusGreen;
-    private Texture2D texStatusRed;
-    private Texture2D texStatusYellow;
     private Texture2D texSeparator;
     private Texture2D texCloseHover;
 
@@ -69,12 +64,9 @@ public partial class SuperBattleBalls
     private static readonly Color COL_BG_CARD     = new Color(0.110f, 0.130f, 0.157f, 1.00f);
     private static readonly Color COL_BG_TITLEBAR = new Color(0.027f, 0.039f, 0.055f, 1.00f);
     private static readonly Color COL_ACCENT      = new Color(0.345f, 0.635f, 1.00f, 1.00f); // #58A6FF
-    private static readonly Color COL_ACCENT_DIM  = new Color(0.122f, 0.435f, 0.922f, 1.00f); // #1F6FEB
     private static readonly Color COL_TAB_ACTIVE  = new Color(0.137f, 0.160f, 0.200f, 1.00f);
     private static readonly Color COL_TAB_HOVER   = new Color(0.110f, 0.130f, 0.165f, 1.00f);
     private static readonly Color COL_STATUS_ON   = new Color(0.247f, 0.725f, 0.314f, 1.00f); // #3FB950
-    private static readonly Color COL_STATUS_OFF  = new Color(0.973f, 0.318f, 0.286f, 1.00f); // #F85149
-    private static readonly Color COL_STATUS_WARN = new Color(0.824f, 0.600f, 0.133f, 1.00f); // #D29922
     private static readonly Color COL_SEPARATOR   = new Color(0.188f, 0.212f, 0.239f, 1.00f);
     private static readonly Color COL_TEXT        = new Color(0.902f, 0.929f, 0.953f, 1.00f); // #E6EDF3
     private static readonly Color COL_TEXT_DIM    = new Color(0.490f, 0.522f, 0.565f, 1.00f); // #7D8590
@@ -119,8 +111,7 @@ public partial class SuperBattleBalls
 
     private void EnsureSettingsGuiStyles()
     {
-        if (!settingsGuiStylesDirty && cachedWindowStyle != null) return;
-        settingsGuiStylesDirty = false;
+        if (cachedWindowStyle != null) return;
 
         texBgDark     = MakeFlatTexture(COL_BG_DARK);
         texBgSidebar  = MakeFlatTexture(COL_BG_SIDEBAR);
@@ -128,12 +119,9 @@ public partial class SuperBattleBalls
         texBgCard     = MakeFlatTexture(COL_BG_CARD);
         texBgTitleBar = MakeFlatTexture(COL_BG_TITLEBAR);
         texAccentBlue = MakeFlatTexture(COL_ACCENT);
-        texAccentBlueDim = MakeFlatTexture(COL_ACCENT_DIM);
         texTabActive  = MakeFlatTexture(COL_TAB_ACTIVE);
         texTabHover   = MakeFlatTexture(COL_TAB_HOVER);
         texStatusGreen = MakeFlatTexture(COL_STATUS_ON);
-        texStatusRed  = MakeFlatTexture(COL_STATUS_OFF);
-        texStatusYellow = MakeFlatTexture(COL_STATUS_WARN);
         texSeparator  = MakeFlatTexture(COL_SEPARATOR);
         texCloseHover = MakeFlatTexture(COL_CLOSE_HOVER);
 
@@ -221,12 +209,6 @@ public partial class SuperBattleBalls
 
         cachedMutedLabelStyle = new GUIStyle(cachedLabelStyle);
         cachedMutedLabelStyle.normal.textColor = COL_TEXT_DIM;
-
-        cachedValueLabelStyle = new GUIStyle(cachedLabelStyle)
-        {
-            fontStyle = FontStyle.Bold,
-        };
-        cachedValueLabelStyle.normal.textColor = COL_ACCENT;
 
         cachedButtonStyle = new GUIStyle(GUI.skin.button)
         {
@@ -431,11 +413,6 @@ public partial class SuperBattleBalls
 
         GUILayout.EndHorizontal();
         return clicked;
-    }
-
-    private bool DrawCheckbox(string label, bool state)
-    {
-        return GUILayout.Toggle(state, "  " + label, cachedToggleStyle) != state;
     }
 
     // ── Tab: AIM ──────────────────────────────────────────────────────────────
@@ -885,15 +862,6 @@ public partial class SuperBattleBalls
         GUILayout.Label("<color=#7D8590>Config file:</color>  <color=#D6DCE4>Mods/SuperBattleBalls.cfg</color>", cachedLabelStyle);
     }
 
-    private void DrawKeyRow(string label, string keyLabel)
-    {
-        GUILayout.BeginHorizontal();
-        GUILayout.Label($"<color=#D6DCE4>{label}</color>", cachedLabelStyle);
-        GUILayout.FlexibleSpace();
-        GUILayout.Label($"<color=#58A6FF><b>[{keyLabel}]</b></color>", cachedLabelStyle, GUILayout.Width(60f));
-        GUILayout.EndHorizontal();
-    }
-
     // Clickable mode-selector pill. Active pill uses the accent-background
     // tab-active style; inactive uses the dim tab style. Returns true if
     // clicked this frame.
@@ -965,7 +933,7 @@ public partial class SuperBattleBalls
     {
         if (info.Mode == mode) return;
         info.Mode = mode;
-        info.StateOwnedByBind = mode != BindActivationMode.Toggle;
+        configuredBindModes[info.Name] = mode;
         info.LastDerivedState = false;
     }
 }

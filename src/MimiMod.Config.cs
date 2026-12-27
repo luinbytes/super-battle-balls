@@ -1,12 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 public partial class SuperBattleBalls
 {
+    private bool configLoadFailed;
+    private readonly Dictionary<string, BindActivationMode> configuredBindModes = new Dictionary<string, BindActivationMode>();
+
     private void LoadOrCreateConfig()
     {
         ApplyDefaultConfig();
@@ -27,11 +32,15 @@ public partial class SuperBattleBalls
             {
                 LoadConfigFromFile(configPath);
             }
+            configLoadFailed = false;
         }
-        catch
+        catch (Exception ex)
         {
+            configLoadFailed = File.Exists(configPath);
+            MelonLoader.MelonLogger.Warning($"[SuperBattleBalls] Config load failed: {ex.GetType().Name}: {ex.Message}");
         }
 
+        SyncBindsWithConfig();
         UpdateConfigLabels();
         MarkHudDirty();
         MarkTrailVisualSettingsDirty();
@@ -70,11 +79,47 @@ public partial class SuperBattleBalls
         actualTrailColor = new Color(1f, 0.58f, 0.20f, 1f);
         predictedTrailColor = new Color(0.36f, 0.95f, 0.46f, 0.95f);
         frozenTrailColor = new Color(0.36f, 0.74f, 1f, 0.92f);
+        configuredBindModes.Clear();
+
+        if (aimbotMode != AimbotMode.Off) ApplyAimbotMode(AimbotMode.Off);
+        lastAimbotMode = AimbotMode.Off;
+        targetSelectionMode = TargetSelectionMode.BestScore;
+        fovCircleShow = true;
+        weaponAutoFireEnabled = false;
+        weaponAutoFireMinIntervalSec = 0.2f;
+        weaponAssistTargetPlayers = true;
+        weaponAssistTargetDummies = false;
+        weaponAssistTargetMines = false;
+        weaponAssistTargetGolfCarts = false;
+        weaponAssistSkipProtected = true;
+        weaponAssistConeAngleDeg = 30f;
+        weaponAssistMaxRange = 80f;
+        aimbotSmoothingFactor = 30f;
+        aimbotHitboxFlags = HitboxFlags.Chest;
+        aimbotStickyLockMs = 250f;
+        espEnabled = false;
+        espDrawBox = true;
+        espUseCorners = true;
+        espDrawName = true;
+        espDrawDistance = true;
+        espDrawHealthBar = false;
+        espDrawTracer = false;
+        espShowInvisible = true;
+        espShowPlayers = true;
+        espShowDummies = true;
+        espShowMines = false;
+        espShowGolfCarts = false;
+        espMaxDistance = 200f;
     }
 
     private void LoadConfigFromFile(string path)
     {
-        string[] lines = File.ReadAllLines(path);
+        // The aimbot modes' presets overwrite other aimbot settings, so their lines go first,
+        // and the remembered mode goes before the one that is on.
+        string[] lines = File.ReadAllLines(path)
+            .OrderByDescending(l => l.TrimStart().StartsWith("aimbot_last_mode", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(l => l.TrimStart().StartsWith("aimbot_mode", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
         for (int i = 0; i < lines.Length; i++)
         {
             string rawLine = lines[i];
@@ -193,6 +238,100 @@ public partial class SuperBattleBalls
                 case "frozen_trail_color":
                     frozenTrailColor = ParseColorOrDefault(value, frozenTrailColor);
                     break;
+                case "shield_bind_mode":
+                    configuredBindModes["shield"] = ParseEnumOrDefault(value, BindActivationMode.Toggle);
+                    break;
+                case "weapon_aim_bind_mode":
+                    configuredBindModes["weapon_aim"] = ParseEnumOrDefault(value, BindActivationMode.Toggle);
+                    break;
+                case "bunnyhop_bind_mode":
+                    configuredBindModes["bunnyhop"] = ParseEnumOrDefault(value, BindActivationMode.Toggle);
+                    break;
+                case "aimbot_last_mode":
+                case "aimbot_mode":
+                    RestoreAimbotMode(ParseEnumOrDefault(value, AimbotMode.Off));
+                    break;
+                case "aimbot_target_selection":
+                    targetSelectionMode = ParseEnumOrDefault(value, targetSelectionMode);
+                    break;
+                case "aimbot_fov_circle":
+                    fovCircleShow = ParseBoolOrDefault(value, fovCircleShow);
+                    break;
+                case "aimbot_auto_fire":
+                    weaponAutoFireEnabled = ParseBoolOrDefault(value, weaponAutoFireEnabled);
+                    break;
+                case "aimbot_auto_fire_interval":
+                    weaponAutoFireMinIntervalSec = ParseFloatOrDefault(value, weaponAutoFireMinIntervalSec, 0.05f, 2f);
+                    break;
+                case "aimbot_target_players":
+                    weaponAssistTargetPlayers = ParseBoolOrDefault(value, weaponAssistTargetPlayers);
+                    break;
+                case "aimbot_target_dummies":
+                    weaponAssistTargetDummies = ParseBoolOrDefault(value, weaponAssistTargetDummies);
+                    break;
+                case "aimbot_target_mines":
+                    weaponAssistTargetMines = ParseBoolOrDefault(value, weaponAssistTargetMines);
+                    break;
+                case "aimbot_target_golf_carts":
+                    weaponAssistTargetGolfCarts = ParseBoolOrDefault(value, weaponAssistTargetGolfCarts);
+                    break;
+                case "aimbot_skip_protected":
+                    weaponAssistSkipProtected = ParseBoolOrDefault(value, weaponAssistSkipProtected);
+                    break;
+                case "aimbot_cone_angle":
+                    weaponAssistConeAngleDeg = ParseFloatOrDefault(value, weaponAssistConeAngleDeg, 5f, 180f);
+                    break;
+                case "aimbot_max_range":
+                    weaponAssistMaxRange = ParseFloatOrDefault(value, weaponAssistMaxRange, 10f, 200f);
+                    break;
+                case "aimbot_smoothing":
+                    aimbotSmoothingFactor = ParseFloatOrDefault(value, aimbotSmoothingFactor, 0f, 100f);
+                    break;
+                case "aimbot_hitboxes":
+                    aimbotHitboxFlags = ParseHitboxesOrDefault(value, aimbotHitboxFlags);
+                    break;
+                case "aimbot_sticky_lock_ms":
+                    aimbotStickyLockMs = ParseFloatOrDefault(value, aimbotStickyLockMs, 0f, 1000f);
+                    break;
+                case "esp_enabled":
+                    espEnabled = ParseBoolOrDefault(value, espEnabled);
+                    break;
+                case "esp_box":
+                    espDrawBox = ParseBoolOrDefault(value, espDrawBox);
+                    break;
+                case "esp_corners":
+                    espUseCorners = ParseBoolOrDefault(value, espUseCorners);
+                    break;
+                case "esp_name":
+                    espDrawName = ParseBoolOrDefault(value, espDrawName);
+                    break;
+                case "esp_distance":
+                    espDrawDistance = ParseBoolOrDefault(value, espDrawDistance);
+                    break;
+                case "esp_health_bar":
+                    espDrawHealthBar = ParseBoolOrDefault(value, espDrawHealthBar);
+                    break;
+                case "esp_tracer":
+                    espDrawTracer = ParseBoolOrDefault(value, espDrawTracer);
+                    break;
+                case "esp_show_through_walls":
+                    espShowInvisible = ParseBoolOrDefault(value, espShowInvisible);
+                    break;
+                case "esp_show_players":
+                    espShowPlayers = ParseBoolOrDefault(value, espShowPlayers);
+                    break;
+                case "esp_show_dummies":
+                    espShowDummies = ParseBoolOrDefault(value, espShowDummies);
+                    break;
+                case "esp_show_mines":
+                    espShowMines = ParseBoolOrDefault(value, espShowMines);
+                    break;
+                case "esp_show_golf_carts":
+                    espShowGolfCarts = ParseBoolOrDefault(value, espShowGolfCarts);
+                    break;
+                case "esp_max_distance":
+                    espMaxDistance = ParseFloatOrDefault(value, espMaxDistance, 25f, 500f);
+                    break;
             }
         }
     }
@@ -208,7 +347,7 @@ public partial class SuperBattleBalls
         if (includeComments)
         {
             builder.AppendLine("# SuperBattleBalls config");
-            builder.AppendLine("# Edits via the in-game settings GUI (default F8) persist back here.");
+            builder.AppendLine("# Edits via the in-game settings GUI (default Insert) persist back here.");
             builder.AppendLine();
         }
         builder.AppendLine("assist_toggle_key=" + assistToggleKeyName);
@@ -220,6 +359,9 @@ public partial class SuperBattleBalls
         builder.AppendLine("mine_assist_toggle_key=" + mineAssistToggleKeyName);
         builder.AppendLine("bunnyhop_toggle_key=" + bunnyhopToggleKeyName);
         builder.AppendLine("settings_gui_key=" + settingsGuiKeyName);
+        builder.AppendLine("shield_bind_mode=" + ConfiguredBindMode("shield"));
+        builder.AppendLine("weapon_aim_bind_mode=" + ConfiguredBindMode("weapon_aim"));
+        builder.AppendLine("bunnyhop_bind_mode=" + ConfiguredBindMode("bunnyhop"));
         builder.AppendLine();
         if (includeComments)
         {
@@ -279,6 +421,37 @@ public partial class SuperBattleBalls
         builder.AppendLine("impact_preview_fps=" + impactPreviewTargetFps.ToString("0.#", CultureInfo.InvariantCulture));
         builder.AppendLine("impact_preview_width=" + impactPreviewTextureWidth.ToString(CultureInfo.InvariantCulture));
         builder.AppendLine("impact_preview_height=" + impactPreviewTextureHeight.ToString(CultureInfo.InvariantCulture));
+        builder.AppendLine();
+        builder.AppendLine("aimbot_last_mode=" + lastAimbotMode);
+        builder.AppendLine("aimbot_mode=" + aimbotMode);
+        builder.AppendLine("aimbot_target_selection=" + targetSelectionMode);
+        builder.AppendLine("aimbot_fov_circle=" + (fovCircleShow ? "true" : "false"));
+        builder.AppendLine("aimbot_auto_fire=" + (weaponAutoFireEnabled ? "true" : "false"));
+        builder.AppendLine("aimbot_auto_fire_interval=" + weaponAutoFireMinIntervalSec.ToString("0.####", CultureInfo.InvariantCulture));
+        builder.AppendLine("aimbot_target_players=" + (weaponAssistTargetPlayers ? "true" : "false"));
+        builder.AppendLine("aimbot_target_dummies=" + (weaponAssistTargetDummies ? "true" : "false"));
+        builder.AppendLine("aimbot_target_mines=" + (weaponAssistTargetMines ? "true" : "false"));
+        builder.AppendLine("aimbot_target_golf_carts=" + (weaponAssistTargetGolfCarts ? "true" : "false"));
+        builder.AppendLine("aimbot_skip_protected=" + (weaponAssistSkipProtected ? "true" : "false"));
+        builder.AppendLine("aimbot_cone_angle=" + weaponAssistConeAngleDeg.ToString("0.###", CultureInfo.InvariantCulture));
+        builder.AppendLine("aimbot_max_range=" + weaponAssistMaxRange.ToString("0.###", CultureInfo.InvariantCulture));
+        builder.AppendLine("aimbot_smoothing=" + aimbotSmoothingFactor.ToString("0.###", CultureInfo.InvariantCulture));
+        builder.AppendLine("aimbot_hitboxes=" + aimbotHitboxFlags);
+        builder.AppendLine("aimbot_sticky_lock_ms=" + aimbotStickyLockMs.ToString("0.###", CultureInfo.InvariantCulture));
+        builder.AppendLine();
+        builder.AppendLine("esp_enabled=" + (espEnabled ? "true" : "false"));
+        builder.AppendLine("esp_box=" + (espDrawBox ? "true" : "false"));
+        builder.AppendLine("esp_corners=" + (espUseCorners ? "true" : "false"));
+        builder.AppendLine("esp_name=" + (espDrawName ? "true" : "false"));
+        builder.AppendLine("esp_distance=" + (espDrawDistance ? "true" : "false"));
+        builder.AppendLine("esp_health_bar=" + (espDrawHealthBar ? "true" : "false"));
+        builder.AppendLine("esp_tracer=" + (espDrawTracer ? "true" : "false"));
+        builder.AppendLine("esp_show_through_walls=" + (espShowInvisible ? "true" : "false"));
+        builder.AppendLine("esp_show_players=" + (espShowPlayers ? "true" : "false"));
+        builder.AppendLine("esp_show_dummies=" + (espShowDummies ? "true" : "false"));
+        builder.AppendLine("esp_show_mines=" + (espShowMines ? "true" : "false"));
+        builder.AppendLine("esp_show_golf_carts=" + (espShowGolfCarts ? "true" : "false"));
+        builder.AppendLine("esp_max_distance=" + espMaxDistance.ToString("0.###", CultureInfo.InvariantCulture));
         return builder.ToString();
     }
 
@@ -287,7 +460,8 @@ public partial class SuperBattleBalls
         int r = Mathf.Clamp(Mathf.RoundToInt(color.r * 255f), 0, 255);
         int g = Mathf.Clamp(Mathf.RoundToInt(color.g * 255f), 0, 255);
         int b = Mathf.Clamp(Mathf.RoundToInt(color.b * 255f), 0, 255);
-        return "#" + r.ToString("X2") + g.ToString("X2") + b.ToString("X2");
+        int a = Mathf.Clamp(Mathf.RoundToInt(color.a * 255f), 0, 255);
+        return "#" + r.ToString("X2") + g.ToString("X2") + b.ToString("X2") + a.ToString("X2");
     }
 
     /// <summary>
@@ -296,6 +470,12 @@ public partial class SuperBattleBalls
     /// </summary>
     internal void SaveConfigToFile()
     {
+        if (configLoadFailed)
+        {
+            MelonLoader.MelonLogger.Warning($"[SuperBattleBalls] Config not saved: {configPath} could not be read. Press RELOAD, then save again.");
+            return;
+        }
+
         try
         {
             string configDirectory = Path.GetDirectoryName(configPath);
@@ -344,6 +524,34 @@ public partial class SuperBattleBalls
         }
 
         return Mathf.Clamp(parsedInt, minValue, maxValue);
+    }
+
+    private static T ParseEnumOrDefault<T>(string value, T fallbackValue) where T : struct
+    {
+        T parsed;
+        return Enum.TryParse(value, true, out parsed) && Enum.IsDefined(typeof(T), parsed) ? parsed : fallbackValue;
+    }
+
+    private static HitboxFlags ParseHitboxesOrDefault(string value, HitboxFlags fallbackValue)
+    {
+        HitboxFlags parsed;
+        if (!Enum.TryParse(value, true, out parsed)) return fallbackValue;
+        parsed &= HitboxFlags.Head | HitboxFlags.Chest | HitboxFlags.Legs;
+        return parsed == HitboxFlags.None ? fallbackValue : parsed;
+    }
+
+    private BindActivationMode ConfiguredBindMode(string name)
+    {
+        BindActivationMode mode;
+        return configuredBindModes.TryGetValue(name, out mode) ? mode : BindActivationMode.Toggle;
+    }
+
+    // SetAimbotMode without its game reflection, which the first aimbot tick does instead.
+    private void RestoreAimbotMode(AimbotMode mode)
+    {
+        // Custom is only reachable through Legit, so it starts from the settings Legit leaves behind.
+        if (mode == AimbotMode.Custom) ApplyAimbotMode(AimbotMode.Legit);
+        ApplyAimbotMode(mode);
     }
 
     private Color ParseColorOrDefault(string value, Color fallbackValue)

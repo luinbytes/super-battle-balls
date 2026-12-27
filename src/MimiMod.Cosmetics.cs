@@ -99,11 +99,6 @@ public partial class SuperBattleBalls
 
     private bool ApplyCosmeticsUnlocksToType(Type type)
     {
-        if (type == null)
-        {
-            return false;
-        }
-
         bool changed = false;
         changed |= ApplyCosmeticsUnlocksToObject(null, type);
 
@@ -118,11 +113,6 @@ public partial class SuperBattleBalls
 
     private bool ApplyCosmeticsUnlocksToObject(object target, Type type)
     {
-        if (type == null)
-        {
-            return false;
-        }
-
         bool changed = false;
         for (int i = 0; i < cosmeticUnlockFlagNames.Length; i++)
         {
@@ -134,11 +124,6 @@ public partial class SuperBattleBalls
 
     private bool InvokeCosmeticsRefreshMethods(Type type)
     {
-        if (type == null)
-        {
-            return false;
-        }
-
         bool invoked = false;
         invoked |= InvokeCosmeticsRefreshMethods(null, type);
 
@@ -153,11 +138,6 @@ public partial class SuperBattleBalls
 
     private bool InvokeCosmeticsRefreshMethods(object target, Type type)
     {
-        if (type == null)
-        {
-            return false;
-        }
-
         bool invoked = false;
         for (int i = 0; i < cosmeticRefreshMethodNames.Length; i++)
         {
@@ -169,11 +149,6 @@ public partial class SuperBattleBalls
 
     private object ResolveSingletonInstance(Type type)
     {
-        if (type == null)
-        {
-            return null;
-        }
-
         BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
         string[] memberNames =
         {
@@ -238,11 +213,6 @@ public partial class SuperBattleBalls
 
     private bool TrySetBoolMember(Type type, object target, string memberName, bool value)
     {
-        if (type == null || string.IsNullOrEmpty(memberName))
-        {
-            return false;
-        }
-
         BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
 
         try
@@ -288,11 +258,6 @@ public partial class SuperBattleBalls
 
     private bool InvokeParameterlessMethodIfExists(Type type, object target, string methodName)
     {
-        if (type == null || string.IsNullOrEmpty(methodName))
-        {
-            return false;
-        }
-
         BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
 
         try

@@ -9,7 +9,7 @@ Made by **[@luinbytes](https://github.com/luinbytes)** — Discord: `@luinbytes`
 ## Features
 
 ### Golf assist
-- **Aim assist** — orbit-camera auto-aim toward the hole with pitch solver and aim-target offset
+- **Aim assist** — orbit-camera auto-aim toward the hole with pitch solver
 - **Auto-release** — releases the swing at the optimal power to land on the hole
 - **Wind-aware trajectory prediction** — exact reimplementation of `Hittable.ApplyAirDamping` so the predicted line matches the real ball physics (reads `WindFactor` / `CrossWindFactor` from the game's `WindHittableSettings` via reflection)
 - **Decompiled physics** — launch-speed formula, air damping, bounce chain, and ground roll all reproduced from static analysis of `GameAssembly.dll` rather than guessed coefficients
@@ -38,7 +38,7 @@ Made by **[@luinbytes](https://github.com/luinbytes)** — Discord: `@luinbytes`
 - **Tracers** from the screen bottom to each target
 - Per-category colors (players / dummies / mines / golf carts) with separate visible / invisible tints
 - Visibility check via single `Physics.Linecast` to the target bounds center
-- Bounds resolution cascade: `SkinnedMeshRenderer` → `Renderer[]` encapsulated → `Collider` → `CharacterController` synthetic box → fallback capsule
+- Bounds resolution cascade: `SkinnedMeshRenderer` → `Renderer[]` encapsulated → `Collider` → fallback capsule
 - Health reflection auto-resolves `currentHealth` / `maxHealth` fields or properties on `PlayerInfo` if present
 - Snapshot is built in `LateUpdate` and drawn in `OnGUI` (Repaint-gated) to keep Layout passes cheap
 - Draws a `[PROT]` badge next to shielded targets
@@ -82,7 +82,6 @@ Every hotkey is rebindable from the in-game CONFIG tab — click a bind slot, pr
 | `F9`      | Mine pre-arm (host-only)          |
 | `F10`     | Bunnyhop (toggle / hold / released) |
 | `Insert`  | Open / close settings GUI         |
-| `Mouse4`  | Default weapon-aimbot hold key    |
 | RMB       | Auto-aim camera (hold)            |
 
 All binds are persisted to `Mods/SuperBattleBalls.cfg` when you hit **Save** on the CONFIG tab.
@@ -131,7 +130,6 @@ The `CI=true` property flips the conditional `<ItemGroup>` in `SuperBattleBalls.
 ```
 src/
   MimiMod.cs                   — main partial class, reflection caches, field declarations
-  MimiMod.AntiCheat.cs         — anti-cheat related helpers
   MimiMod.AntiCheatBypass.cs   — kick-resistance layer
   MimiMod.Binds.cs             — unified bind system, rebinding capture, Hold/Toggle/Released state machine
   MimiMod.Camera.cs            — orbit-camera aim assist via reflection
@@ -144,7 +142,6 @@ src/
   MimiMod.GuiKit.cs            — shared IMGUI primitives (FillRect, BoxOutline, Line, LabelOutlined, world-to-gui projection)
   MimiMod.ImpactPreview.cs     — offscreen render-texture impact preview camera
   MimiMod.ItemSpawner.cs       — ItemType enum scan + CmdAddItem / ServerTryAddItem invoker
-  MimiMod.PitchSolver.cs       — analytic closed-form pitch / speed solver library
   MimiMod.PredictionTelemetry.cs — shot prediction CSV logger and live GUI
   MimiMod.Runtime.cs           — OnApplicationStart / OnUpdate / OnLateUpdate / OnGUI lifecycle
   MimiMod.SettingsGui.cs       — tabbed IMGUI settings window (Aim / Combat / Visuals / Physics / Data / Config)
@@ -167,11 +164,11 @@ ci/
     HarmonyStubs.csproj        — netstandard2.1 stub project producing 0Harmony.dll
     UnityInputSystemStubs.csproj — netstandard2.1 stub project producing Unity.InputSystem.dll
     TextMeshProStubs.csproj    — netstandard2.1 stub project producing Unity.TextMeshPro.dll
-    UnityEngine.cs             — handwritten stubs for UnityEngine + Rendering + SceneManagement namespaces
+    UnityEngine.cs             — handwritten stubs for UnityEngine + Rendering namespaces
     UnityUi.cs                 — handwritten stubs for UnityEngine.UI namespaces
     UnityInputSystem.cs        — handwritten stubs for UnityEngine.InputSystem + Controls namespaces
     MelonLoader.cs             — handwritten stubs for MelonLoader attributes, MelonMod, MelonLogger
-    HarmonyLib.cs              — handwritten stubs for Harmony, HarmonyMethod, AccessTools, attributes
+    HarmonyLib.cs              — handwritten stubs for Harmony, HarmonyMethod, AccessTools
     TextMeshPro.cs             — handwritten stubs for TMPro.TextMeshProUGUI and related enums
   melonloader/                 — real MelonLoader 0.7.2 binaries, used for local-mode builds only
 

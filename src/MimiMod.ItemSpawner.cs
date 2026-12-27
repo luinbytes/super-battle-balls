@@ -213,13 +213,7 @@ public partial class SuperBattleBalls
             return;
         }
 
-        object itemTypeBoxed;
-        try { itemTypeBoxed = Enum.ToObject(cachedItemTypeEnum, itemTypeValue); }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[SuperBattleBalls] Item spawner: enum convert failed {ex.Message}");
-            return;
-        }
+        object itemTypeBoxed = Enum.ToObject(cachedItemTypeEnum, itemTypeValue);
 
         // PATH A: CmdAddItem. Client-authorized (requiresAuthority=true) so we
         // can invoke on our own PlayerInventory instance. Server-side handler

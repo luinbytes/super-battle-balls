@@ -16,15 +16,6 @@ using System.Collections.Generic;
 
 namespace UnityEngine
 {
-    // ── Attributes ─────────────────────────────────────────────────────────────
-    [AttributeUsage(AttributeTargets.All)] public sealed class SerializeField : Attribute { }
-    [AttributeUsage(AttributeTargets.Class)] public sealed class DefaultExecutionOrder : Attribute { public DefaultExecutionOrder(int order) { } }
-    [AttributeUsage(AttributeTargets.Class)] public sealed class RequireComponent : Attribute { public RequireComponent(Type t) { } }
-    [AttributeUsage(AttributeTargets.Class)] public sealed class AddComponentMenu : Attribute { public AddComponentMenu(string menu) { } }
-    [AttributeUsage(AttributeTargets.Class)] public sealed class DisallowMultipleComponent : Attribute { }
-    [AttributeUsage(AttributeTargets.All)] public sealed class HideInInspector : Attribute { }
-    [AttributeUsage(AttributeTargets.All)] public sealed class TooltipAttribute : Attribute { public TooltipAttribute(string s) { } }
-
     // ── Enums ──────────────────────────────────────────────────────────────────
     [Flags]
     public enum HideFlags
@@ -174,12 +165,6 @@ namespace UnityEngine
         public override int GetHashCode() => 0;
     }
 
-    public struct Color32
-    {
-        public byte r, g, b, a;
-        public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; }
-    }
-
     public struct Rect
     {
         public float x, y, width, height;
@@ -194,11 +179,6 @@ namespace UnityEngine
         public Vector2 position { get => default; set { } }
         public bool Contains(Vector2 point) => false;
         public bool Contains(Vector3 point) => false;
-    }
-
-    public struct RectInt
-    {
-        public int x, y, width, height;
     }
 
     public struct Bounds
@@ -322,15 +302,6 @@ namespace UnityEngine
         public static bool IsPowerOfTwo(int v) => false;
     }
 
-    public static class Random
-    {
-        public static float value => 0f;
-        public static float Range(float min, float max) => 0f;
-        public static int Range(int min, int max) => 0;
-        public static Vector3 insideUnitSphere => default;
-        public static Vector2 insideUnitCircle => default;
-    }
-
     // ── Time / Screen / Application ────────────────────────────────────────────
     public static class Time
     {
@@ -351,14 +322,6 @@ namespace UnityEngine
         public static int width => 0;
         public static int height => 0;
         public static float dpi => 0f;
-    }
-
-    public static class Application
-    {
-        public static string dataPath => "";
-        public static string persistentDataPath => "";
-        public static bool isPlaying => false;
-        public static string version => "";
     }
 
     // ── Physics ────────────────────────────────────────────────────────────────
@@ -387,8 +350,6 @@ namespace UnityEngine
         public static bool Linecast(Vector3 start, Vector3 end, out RaycastHit hitInfo) { hitInfo = default; return false; }
         public static bool Linecast(Vector3 start, Vector3 end, out RaycastHit hitInfo, int layerMask) { hitInfo = default; return false; }
         public static bool Linecast(Vector3 start, Vector3 end, out RaycastHit hitInfo, int layerMask, QueryTriggerInteraction queryTriggerInteraction) { hitInfo = default; return false; }
-        // Stub for ContactModifyEvent reference (used as type ref only)
-        public class ContactModifyEvent { }
     }
 
     // ── Object hierarchy ───────────────────────────────────────────────────────
@@ -524,26 +485,7 @@ namespace UnityEngine
         public bool isActiveAndEnabled => true;
     }
 
-    public class MonoBehaviour : Behaviour
-    {
-        public Coroutine StartCoroutine(IEnumerator routine) => null;
-        public Coroutine StartCoroutine(string methodName) => null;
-        public Coroutine StartCoroutine(string methodName, object value) => null;
-        public void StopCoroutine(Coroutine c) { }
-        public void StopCoroutine(IEnumerator routine) { }
-        public void StopAllCoroutines() { }
-        public void Invoke(string methodName, float time) { }
-        public void InvokeRepeating(string methodName, float time, float repeatRate) { }
-        public void CancelInvoke() { }
-    }
-
     public class ScriptableObject : Object { }
-    public class Coroutine : YieldInstruction { }
-    public class YieldInstruction { }
-    public class WaitForSeconds : YieldInstruction { public WaitForSeconds(float seconds) { } }
-    public class WaitForEndOfFrame : YieldInstruction { }
-    public class WaitForFixedUpdate : YieldInstruction { }
-    public class CustomYieldInstruction : IEnumerator { public virtual bool keepWaiting => false; public object Current => null; public bool MoveNext() => false; public void Reset() { } }
 
     // ── Camera ─────────────────────────────────────────────────────────────────
     public class Camera : Behaviour
@@ -590,8 +532,6 @@ namespace UnityEngine
         public int sortingOrder { get; set; }
     }
 
-    public class MeshRenderer : Renderer { }
-    public class MeshFilter : Component { public Mesh mesh { get; set; } public Mesh sharedMesh { get; set; } }
     public class Mesh : Object { }
     public class Material : Object
     {
@@ -650,7 +590,6 @@ namespace UnityEngine
     }
 
     public class Sprite : Object { }
-    public class Light : Behaviour { }
 
     public class LineRenderer : Renderer
     {
@@ -707,8 +646,6 @@ namespace UnityEngine
 
     // ── Colliders / Physics components ─────────────────────────────────────────
     public enum PhysicsMaterialCombine { Average, Minimum, Multiply, Maximum }
-    // Pre-6.0 Unity kept the old name. Some reflected code still references it.
-    public enum PhysicMaterialCombine { Average, Minimum, Multiply, Maximum }
 
     public class PhysicsMaterial : Object
     {
@@ -719,9 +656,6 @@ namespace UnityEngine
         public PhysicsMaterialCombine frictionCombine { get; set; }
     }
 
-    // Alias the pre-6.0 Unity name kept around for backwards-compat.
-    public class PhysicMaterial : PhysicsMaterial { }
-
     public class Collider : Component
     {
         public Bounds bounds => default;
@@ -731,10 +665,6 @@ namespace UnityEngine
         public PhysicsMaterial material { get; set; }
         public PhysicsMaterial sharedMaterial { get; set; }
     }
-    public class BoxCollider : Collider { public Vector3 center { get; set; } public Vector3 size { get; set; } }
-    public class SphereCollider : Collider { public Vector3 center { get; set; } public float radius { get; set; } }
-    public class CapsuleCollider : Collider { public Vector3 center { get; set; } public float radius { get; set; } public float height { get; set; } }
-    public class MeshCollider : Collider { public Mesh sharedMesh { get; set; } }
     public class CharacterController : Collider
     {
         public Vector3 center { get; set; }
@@ -983,31 +913,6 @@ namespace UnityEngine
     }
 
     public enum KeyCode { None = 0, Space = 32, Escape = 27, Return = 13 }
-
-    public static class Cursor
-    {
-        public static bool visible { get; set; }
-        public static CursorLockMode lockState { get; set; }
-    }
-
-    public enum CursorLockMode { None, Locked, Confined }
-
-    public static class Debug
-    {
-        public static void Log(object message) { }
-        public static void LogWarning(object message) { }
-        public static void LogError(object message) { }
-        public static void DrawLine(Vector3 a, Vector3 b) { }
-        public static void DrawLine(Vector3 a, Vector3 b, Color color) { }
-        public static void DrawRay(Vector3 origin, Vector3 dir, Color color) { }
-    }
-
-    public static class Resources
-    {
-        public static T Load<T>(string path) where T : Object => null;
-        public static Object Load(string path) => null;
-        public static T[] FindObjectsOfTypeAll<T>() => System.Array.Empty<T>();
-    }
 }
 
 namespace UnityEngine.Rendering
@@ -1021,13 +926,5 @@ namespace UnityEngine.Rendering
     public enum ShadowCastingMode
     {
         Off = 0, On = 1, TwoSided = 2, ShadowsOnly = 3,
-    }
-}
-
-namespace UnityEngine.SceneManagement
-{
-    public static class SceneManager
-    {
-        public static Scene GetActiveScene() => default;
     }
 }

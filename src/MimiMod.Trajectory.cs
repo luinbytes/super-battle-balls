@@ -193,13 +193,7 @@ public partial class SuperBattleBalls
         float currentPower;
         bool isChargingSwing;
         bool isSwinging;
-        if (TryGetCurrentSwingValues(out currentPower, out swingPitch, out isChargingSwing, out isSwinging))
-        {
-            if (float.IsNaN(swingPitch) || float.IsInfinity(swingPitch))
-            {
-                swingPitch = idealSwingPitch;
-            }
-        }
+        TryGetCurrentSwingValues(out currentPower, out swingPitch, out isChargingSwing, out isSwinging);
 
         double targetTimestamp;
         float resolvedPower;
@@ -247,7 +241,7 @@ public partial class SuperBattleBalls
 
         float pitchRad = swingPitch * Mathf.Deg2Rad;
         Vector3 direction = horizontalDirection * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
-        return direction.sqrMagnitude < 0.0001f ? GetSwingDirection(swingPitch) : direction.normalized;
+        return direction.normalized;
     }
 
     private void BuildPredictedTrajectoryPoints(float shotPower, float swingPitch, List<Vector3> outputPoints)
@@ -386,20 +380,7 @@ public partial class SuperBattleBalls
 
         // ── Phase 2: bounces + roll ───────────────────────────────────────────
         //
-        // Reconstructed from GolfBall.ApplyGroundDamping + g__GetDamping|114_1
-        // and augmented with a Unity-style bounce reflection based on the ball's
-        // real PhysicsMaterial bounciness + dynamic friction.
-        //
-        // On each ground contact:
-        //   v_normal  = dot(v, n) * n          // component pushing into ground
-        //   v_tangent = v - v_normal            // sliding component
-        //   v_out     = v_tangent * (1 - df) - v_normal * bounciness
-        //
-        // If |v_out.y| is still large, the ball bounces back into the air and we
-        // continue simulating with air drag + wind until the next ground contact.
-        // Once the incoming normal velocity drops below a threshold the ball is
-        // "grounded" and we switch to the ground damping formula with per-frame
-        // raycasts to follow the terrain contour.
+        // Reconstructed from GolfBall.ApplyGroundDamping + g__GetDamping|114_1.
 
         if (impactResolved && !holedOut)
         {
@@ -672,27 +653,6 @@ public partial class SuperBattleBalls
             baseTarget.y = playerPosition.y;
         }
 
-        Vector3 shotForward = baseTarget - playerPosition;
-        shotForward.y = 0f;
-        if (shotForward.sqrMagnitude < 0.0001f && playerGolfer != null)
-        {
-            shotForward = playerGolfer.transform.forward;
-            shotForward.y = 0f;
-        }
-
-        if (shotForward.sqrMagnitude >= 0.0001f)
-        {
-            shotForward.Normalize();
-            Vector3 shotRight = Vector3.Cross(Vector3.up, shotForward).normalized;
-            baseTarget += shotRight * aimTargetOffsetLocal.x;
-            baseTarget += Vector3.up * aimTargetOffsetLocal.y;
-            baseTarget += shotForward * aimTargetOffsetLocal.z;
-        }
-        else
-        {
-            baseTarget += aimTargetOffsetLocal;
-        }
-
         return baseTarget;
     }
 
@@ -700,37 +660,6 @@ public partial class SuperBattleBalls
     {
         Transform referenceTransform = playerGolfer != null ? playerGolfer.transform : (playerMovement != null ? playerMovement.transform : null);
         return referenceTransform == null ? Vector3.zero : referenceTransform.TransformPoint(swingOriginLocalOffset);
-    }
-
-    private Vector3 GetSwingDirection(float pitch)
-    {
-        if (playerGolfer == null)
-        {
-            return Vector3.forward;
-        }
-
-        Vector3 forward = playerGolfer.transform.forward;
-        float pitchRad = pitch * Mathf.Deg2Rad;
-        Vector3 horizontal = new Vector3(forward.x, 0f, forward.z).normalized;
-        if (horizontal.sqrMagnitude < 0.0001f)
-        {
-            horizontal = Vector3.forward;
-        }
-
-        Vector3 direction = horizontal * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
-        return direction.normalized;
-    }
-
-    private float EstimateLaunchSpeedFromPower(float power)
-    {
-        float modelSpeedAtReference = EvaluatePiecewiseLinear(Mathf.Clamp(power, 0.05f, 2f), launchModelPowers, launchModelSpeeds);
-        float currentSrvMul;
-        if (!TryGetServerSwingPowerMultiplier(out currentSrvMul))
-        {
-            currentSrvMul = 1f;
-        }
-
-        return modelSpeedAtReference * Mathf.Max(0.01f, currentSrvMul / Mathf.Max(0.01f, launchModelReferenceSrvMul));
     }
 
     private float EstimatePowerFromLaunchSpeed(float speed)
@@ -747,11 +676,6 @@ public partial class SuperBattleBalls
 
     private float EvaluatePiecewiseLinear(float x, float[] xs, float[] ys)
     {
-        if (xs == null || ys == null || xs.Length < 2 || ys.Length < 2 || xs.Length != ys.Length)
-        {
-            return x;
-        }
-
         int last = xs.Length - 1;
         if (x <= xs[0])
         {
@@ -1176,71 +1100,6 @@ public partial class SuperBattleBalls
         return true;
     }
 
-    // E10: 2D aim + speed compensation solver.
-    //
-    // The 1D speed-only solver (TrySolveLaunchSpeedWindAware) aims directly at
-    // the hole and finds the best power for that aim. Crosswind drift is never
-    // cancelled because the aim direction isn't touched. User reported the
-    // ball lands "slightly left of the hole" in a left-blowing crosswind —
-    // exactly what this solver produces.
-    //
-    // Fix: iteratively nudge the aim target by the landing miss vector so
-    // under wind the ball curves into the hole. Converges in 3–5 iterations
-    // because wind force is small relative to ball speed (near-linear response
-    // to aim changes). Emits both the compensated aim target AND the optimal
-    // speed so CalculateIdealSwingParameters can update currentAimTargetPosition
-    // — that propagates to Mimi's predicted trail, camera aim assist, and the
-    // release-power selection.
-    private bool TrySolveWindCompensatedAim(Vector3 shotOrigin, Vector3 holePos, float swingPitch,
-                                             out Vector3 compensatedAim, out float solvedSpeed)
-    {
-        compensatedAim = holePos;
-        solvedSpeed = 0f;
-
-        Vector3 wind = GetCachedWindVector();
-        float ballWF = GetBallWindFactor();
-        float ballCWF = GetBallCrossWindFactor();
-        float airDrag = GetRuntimeLinearAirDragFactor();
-
-        for (int iter = 0; iter < 6; iter++)
-        {
-            // Find best speed for the *current* compensated aim direction.
-            if (!TrySolveLaunchSpeedWindAware(shotOrigin, compensatedAim, swingPitch, out float iterSpeed))
-            {
-                return false;
-            }
-            solvedSpeed = iterSpeed;
-
-            // Forward-sim at that speed to see where the ball *actually* lands.
-            Vector3 horizToAim = compensatedAim - shotOrigin;
-            horizToAim.y = 0f;
-            if (horizToAim.sqrMagnitude < 0.0001f) return true;
-            Vector3 aimDirHoriz = horizToAim.normalized;
-            float pitchRad = swingPitch * Mathf.Deg2Rad;
-            Vector3 launchDir = aimDirHoriz * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
-            Vector3 landing = SimulateBallLandingPoint(shotOrigin, launchDir, iterSpeed,
-                                                       wind, ballWF, ballCWF, airDrag, holePos.y);
-
-            // Horizontal miss — we ignore Y because the landing sim already
-            // terminates at holePos.y on the way down.
-            Vector3 miss = holePos - landing;
-            miss.y = 0f;
-            float missSq = miss.sqrMagnitude;
-            if (missSq < 0.25f) // < 0.5m from hole center
-            {
-                return true;
-            }
-
-            // Nudge aim by the full miss vector. Damping wasn't needed in
-            // practice — the wind response is close enough to linear that a
-            // single-step correction converges within 3 iterations.
-            compensatedAim += miss;
-        }
-
-        // Didn't converge but last iteration is close enough for gameplay.
-        return true;
-    }
-
     // E12 iterative crosswind aim compensation.
     //
     // Previous single-pass approach landed within 0.5-2m of the hole. Good,
@@ -1280,12 +1139,9 @@ public partial class SuperBattleBalls
         float airDrag = GetGameExactAirDragFactor(isRocketDriver);
         float pitchRad = swingPitch * Mathf.Deg2Rad;
 
-        // E14b: cache the full-physics solve. The 2D iterative solver runs
-        // SimulateBallFullRestPoint up to maxIter times, each doing ~5000
-        // raycast-driven physics steps. At 10Hz call rate this is hundreds
-        // of thousands of raycasts per second — enough to tank the frame
-        // rate. Skip the solve entirely if the inputs haven't meaningfully
-        // changed since the last successful solve.
+        // Cache the solve: each call forward-sims SimulateBallLandingPoint up to
+        // maxIter times, too slow to repeat at 10Hz. Skip it if the inputs haven't
+        // meaningfully changed since the last successful solve.
         const float ballEpsSq = 0.25f;      // 0.5m
         const float holeEpsSq = 0.25f;      // 0.5m
         const float windEpsSq = 1f;         // 1 m/s
@@ -1342,15 +1198,8 @@ public partial class SuperBattleBalls
             Vector3 aimDirHoriz = horizToAim.normalized;
             Vector3 launchDir = aimDirHoriz * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
 
-            // E15b: revert to impact-target. E14 used SimulateBallFullRestPoint
-            // to target the ball's rest position (accounting for bounce+roll),
-            // but the simplified dt + stepping in that helper didn't match the
-            // real bounce/roll tightly enough, so the solver would converge
-            // to aim points that produced landing errors several meters off.
-            // E13's simple impact-target solver landed within 1-2m of hole
-            // consistently — the ball still rolls past but that's a lesser
-            // evil than the aim being systematically wrong. Keeping the full
-            // rest helper in the codebase for the future.
+            // Target the impact point, not the rest position: rest-point targeting
+            // left landing errors of several meters.
             Vector3 landing = SimulateBallLandingPoint(shotOrigin, launchDir, iterSpeed,
                                                         wind, ballWF, ballCWF, airDrag, holePos.y);
 
@@ -1398,16 +1247,8 @@ public partial class SuperBattleBalls
         compensatedAim = bestAim;
         solvedSpeed = bestSpeed;
 
-        // E15f: roll-offset correction REMOVED. The one-shot correction pass
-        // assumed the roll vector was invariant under small aim shifts — it
-        // isn't. When the solver shifted aim back by the observed roll, the
-        // new (shorter) aim triggered a lower 1D-solved launch speed, which
-        // meant less real roll, so the shift was systematically too large.
-        // For short shots (4-10m) this pushed the aim PAST the player origin,
-        // producing wild 20m misses. The impact-target solver alone (E13/E15b)
-        // reliably lands the ball within 0.5-1.5m of the hole — ball then
-        // rolls past, but that's a predictable bias better corrected by a
-        // pitch/club selection layer than by aim-shift math.
+        // No roll-offset pass: aiming shorter by the roll also lowers the solved
+        // speed, so the shift is too large and short shots miss badly.
         lastSolverCompensatedAim = compensatedAim;
         lastSolverSpeedMps = solvedSpeed;
 
@@ -1431,8 +1272,8 @@ public partial class SuperBattleBalls
     // whether the wind is a head or tail component, and lateral drift in crosswind
     // shifts the landing point.
     //
-    // Search strategy: coarse scan 5..220 m/s in 3 m/s steps → refine around best
-    // in 0.5 m/s steps. Returns false if nothing gets within 50m of target
+    // Search strategy: coarse scan 5..220 m/s in 2 m/s steps → refine around best
+    // in 0.2 m/s steps. Returns false if nothing gets within 50m of target
     // (likely out of range regardless).
     private bool TrySolveLaunchSpeedWindAware(Vector3 shotOrigin, Vector3 targetPos, float swingPitch, out float solvedSpeed)
     {
@@ -1859,17 +1700,9 @@ public partial class SuperBattleBalls
 
             idealSwingPitch = currentPitch;
 
-            // E11: single-pass crosswind aim compensation.
-            //
-            // Previous E10 attempt iterated up to 6 times, accumulating the 1D
-            // solver's quantization residual (0.5 m/s refine ≈ 2-3m range error)
-            // and drifting aim 5-10m off the hole. Fixed by using ONE correction
-            // pass: run the 1D solver against the raw hole target, simulate at
-            // that speed to see the actual landing under wind, then offset the
-            // aim by the resulting miss vector and re-run the 1D solver once.
-            // No loop, no accumulation.
+            // Crosswind compensation: solve a speed, simulate the landing, shift the
+            // aim by the miss, repeat.
             RefreshBallWindFactors();
-            RefreshBallPhysicsMaterial();
             Vector3 rawHoleTarget = currentAimTargetPosition;
             float physicsPower;
             if (TrySolveAimAndSpeedSinglePass(shotOrigin, rawHoleTarget, idealSwingPitch,
@@ -1976,17 +1809,8 @@ public partial class SuperBattleBalls
                 foundHole = true;
             }
 
-            // E17d: resolve the actual GREEN surface y at the cup location.
-            //
-            // E17c (RaycastAll at exact hole xz) failed on holes where the
-            // cup is a literal hole in the terrain mesh: the single ray
-            // threads through the cup opening and hits ONLY the flag pole
-            // (which sits inside the cup), so hole_y gets pinned to the flag
-            // top ~6m above the green. Fix: probe at a small offset ring
-            // around the cup center. Any of the 4 ring points lands on the
-            // solid green around the rim, which has the same y as the cup
-            // opening's surface level. Take the lowest terrain hit across
-            // all probes and exclude obvious flag-height hits.
+            // Resolve the green's surface y from a small ring around the cup: a single
+            // ray at the cup center can go through the opening and hit only the flag pole.
             if (foundHole)
             {
                 const float RING_OFFSET = 0.6f;   // 60cm — outside a standard cup

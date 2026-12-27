@@ -24,12 +24,10 @@ public partial class SuperBattleBalls
     //   1. SkinnedMeshRenderer.bounds (encapsulates animated mesh)
     //   2. Renderer[] encapsulated
     //   3. Collider.bounds
-    //   4. CharacterController synthetic box
-    //   5. Fallback capsule at transform.position + upVector * 0.9m
+    //   4. Fallback capsule at transform.position + upVector * 0.9m
 
     internal struct EspEntry
     {
-        public Vector3 worldCenter;
         public Rect screenRect;             // top-left origin
         public bool hasRect;
         public Vector2 screenCenter;
@@ -37,11 +35,6 @@ public partial class SuperBattleBalls
         public float healthPct;             // -1 if unknown
         public string name;
         public Color color;
-        public bool visible;
-        public bool isPlayer;
-        public bool isDummy;
-        public bool isMine;
-        public bool isGolfCart;
         public bool isProtected;
     }
 
@@ -68,12 +61,10 @@ public partial class SuperBattleBalls
 
     // Per-frame snapshot, read-only from OnGUI
     private readonly List<EspEntry> espEntries = new List<EspEntry>(32);
-    private Camera espCachedCamera;
     private readonly Plane[] espFrustumPlanes = new Plane[6];
 
-    // Per-target bounds renderer cache. Key = instance id of the
-    // LockOnTarget transform root, value = chosen Renderer reference OR
-    // a synthetic bounds closure.
+    // Per-target bounds caches. Key = instance id of the LockOnTarget
+    // transform root, value = chosen Renderer or Collider.
     private readonly Dictionary<int, Renderer> espBoundsRendererCache = new Dictionary<int, Renderer>();
     private readonly Dictionary<int, Collider> espBoundsColliderCache = new Dictionary<int, Collider>();
 
@@ -103,7 +94,6 @@ public partial class SuperBattleBalls
 
         Camera cam = ResolveEspCamera();
         if (cam == null) return;
-        espCachedCamera = cam;
 
         try
         {
@@ -184,7 +174,6 @@ public partial class SuperBattleBalls
 
             EspEntry entry = new EspEntry
             {
-                worldCenter = bounds.center,
                 screenRect = rect,
                 hasRect = hasRect,
                 screenCenter = ok ? center : rect.center,
@@ -192,11 +181,6 @@ public partial class SuperBattleBalls
                 healthPct = TryResolveHealth(comp, isPlayer),
                 name = ResolveEspLabel(comp, isPlayer, isDummy, isMine, isGolfCart),
                 color = PickEspColor(isPlayer, isDummy, isMine, isGolfCart, visible, isProtected),
-                visible = visible,
-                isPlayer = isPlayer,
-                isDummy = isDummy,
-                isMine = isMine,
-                isGolfCart = isGolfCart,
                 isProtected = isProtected,
             };
             espEntries.Add(entry);
@@ -415,18 +399,6 @@ public partial class SuperBattleBalls
             {
                 espBoundsColliderCache[id] = c;
                 bounds = c.bounds;
-                return true;
-            }
-        }
-        catch { }
-
-        try
-        {
-            CharacterController cc = comp.GetComponentInChildren<CharacterController>();
-            if (cc != null)
-            {
-                Vector3 center = cc.transform.position + cc.center;
-                bounds = new Bounds(center, new Vector3(cc.radius * 2f, cc.height, cc.radius * 2f));
                 return true;
             }
         }

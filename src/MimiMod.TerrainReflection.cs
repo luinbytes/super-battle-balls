@@ -95,7 +95,7 @@ public partial class SuperBattleBalls
 
             if (tmType == null || tlsType == null)
             {
-                MelonLogger.Warning("[SuperBattleBalls] TerrainManager/TerrainLayerSettings not found — falling back to ball physics material");
+                MelonLogger.Warning("[SuperBattleBalls] TerrainManager/TerrainLayerSettings not found — using default bounce and friction values");
                 return;
             }
 
@@ -299,9 +299,7 @@ public partial class SuperBattleBalls
                 });
             }
 
-            // E25: only log when the hole count or first-hole identity changes.
-            // Previously this fired every refresh interval (~10s) and spammed
-            // the log with identical "Discovered 1 hole trigger(s)" lines.
+            // Log only on change.
             if (cachedHoles.Count > 0)
             {
                 bool changed = cachedHoles.Count != lastLoggedHoleCount ||
@@ -333,11 +331,6 @@ public partial class SuperBattleBalls
     /// </summary>
     internal bool IsPositionInHole(Vector3 ballPos)
     {
-        if (cachedHoles.Count == 0)
-        {
-            return false;
-        }
-
         for (int i = 0; i < cachedHoles.Count; i++)
         {
             HoleBounds h = cachedHoles[i];
