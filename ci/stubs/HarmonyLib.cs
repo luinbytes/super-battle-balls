@@ -17,11 +17,6 @@ namespace HarmonyLib
             HarmonyMethod postfix = null,
             HarmonyMethod transpiler = null,
             HarmonyMethod finalizer = null) => null;
-        public void Unpatch(MethodBase original, HarmonyPatchType type) { }
-        public void Unpatch(MethodBase original, HarmonyPatchType type, string harmonyID) { }
-        public void UnpatchSelf() { }
-        public void UnpatchAll() { }
-        public void UnpatchAll(string harmonyID) { }
     }
 
     public class HarmonyMethod
@@ -32,32 +27,6 @@ namespace HarmonyLib
         public HarmonyMethod(MethodInfo method, int priority) { this.method = method; }
         public HarmonyMethod(Type methodType, string methodName, Type[] argumentTypes = null) { }
     }
-
-    public enum HarmonyPatchType
-    {
-        All, Prefix, Postfix, Transpiler, Finalizer, ReversePatch,
-    }
-
-    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
-    public class HarmonyPatch : Attribute
-    {
-        public HarmonyPatch() { }
-        public HarmonyPatch(Type declaringType) { }
-        public HarmonyPatch(Type declaringType, string methodName) { }
-        public HarmonyPatch(string methodName) { }
-    }
-
-    [AttributeUsage(AttributeTargets.Method)]
-    public class HarmonyPrefix : Attribute { }
-
-    [AttributeUsage(AttributeTargets.Method)]
-    public class HarmonyPostfix : Attribute { }
-
-    [AttributeUsage(AttributeTargets.Method)]
-    public class HarmonyTranspiler : Attribute { }
-
-    [AttributeUsage(AttributeTargets.Method)]
-    public class HarmonyFinalizer : Attribute { }
 
     public static class AccessTools
     {

@@ -39,7 +39,6 @@ namespace MelonLoader
     }
 
     public abstract class MelonMod : MelonBase { }
-    public abstract class MelonPlugin : MelonBase { }
 
     public static class MelonLogger
     {

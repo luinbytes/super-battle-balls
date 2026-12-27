@@ -165,11 +165,11 @@ ci/
     HarmonyStubs.csproj        — netstandard2.1 stub project producing 0Harmony.dll
     UnityInputSystemStubs.csproj — netstandard2.1 stub project producing Unity.InputSystem.dll
     TextMeshProStubs.csproj    — netstandard2.1 stub project producing Unity.TextMeshPro.dll
-    UnityEngine.cs             — handwritten stubs for UnityEngine + Rendering + SceneManagement namespaces
+    UnityEngine.cs             — handwritten stubs for UnityEngine + Rendering namespaces
     UnityUi.cs                 — handwritten stubs for UnityEngine.UI namespaces
     UnityInputSystem.cs        — handwritten stubs for UnityEngine.InputSystem + Controls namespaces
     MelonLoader.cs             — handwritten stubs for MelonLoader attributes, MelonMod, MelonLogger
-    HarmonyLib.cs              — handwritten stubs for Harmony, HarmonyMethod, AccessTools, attributes
+    HarmonyLib.cs              — handwritten stubs for Harmony, HarmonyMethod, AccessTools
     TextMeshPro.cs             — handwritten stubs for TMPro.TextMeshProUGUI and related enums
   melonloader/                 — real MelonLoader 0.7.2 binaries, used for local-mode builds only
 
