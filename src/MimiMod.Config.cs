@@ -114,9 +114,11 @@ public partial class SuperBattleBalls
 
     private void LoadConfigFromFile(string path)
     {
-        // The aimbot mode's preset overwrites other aimbot settings, so its line goes first.
+        // The aimbot modes' presets overwrite other aimbot settings, so their lines go first,
+        // and the remembered mode goes before the one that is on.
         string[] lines = File.ReadAllLines(path)
-            .OrderByDescending(l => l.TrimStart().StartsWith("aimbot_mode", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(l => l.TrimStart().StartsWith("aimbot_last_mode", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(l => l.TrimStart().StartsWith("aimbot_mode", StringComparison.OrdinalIgnoreCase))
             .ToArray();
         for (int i = 0; i < lines.Length; i++)
         {
@@ -245,6 +247,7 @@ public partial class SuperBattleBalls
                 case "bunnyhop_bind_mode":
                     configuredBindModes["bunnyhop"] = ParseEnumOrDefault(value, BindActivationMode.Toggle);
                     break;
+                case "aimbot_last_mode":
                 case "aimbot_mode":
                     RestoreAimbotMode(ParseEnumOrDefault(value, AimbotMode.Off));
                     break;
@@ -419,9 +422,8 @@ public partial class SuperBattleBalls
         builder.AppendLine("impact_preview_width=" + impactPreviewTextureWidth.ToString(CultureInfo.InvariantCulture));
         builder.AppendLine("impact_preview_height=" + impactPreviewTextureHeight.ToString(CultureInfo.InvariantCulture));
         builder.AppendLine();
-        // A hold bind is off whenever its key is up, so save what the key turns on.
-        bool aimFollowsKey = ConfiguredBindMode("weapon_aim") != BindActivationMode.Toggle;
-        builder.AppendLine("aimbot_mode=" + (aimFollowsKey ? lastAimbotMode : aimbotMode));
+        builder.AppendLine("aimbot_last_mode=" + lastAimbotMode);
+        builder.AppendLine("aimbot_mode=" + aimbotMode);
         builder.AppendLine("aimbot_target_selection=" + targetSelectionMode);
         builder.AppendLine("aimbot_fov_circle=" + (fovCircleShow ? "true" : "false"));
         builder.AppendLine("aimbot_auto_fire=" + (weaponAutoFireEnabled ? "true" : "false"));
