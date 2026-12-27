@@ -299,9 +299,7 @@ public partial class SuperBattleBalls
                 });
             }
 
-            // E25: only log when the hole count or first-hole identity changes.
-            // Previously this fired every refresh interval (~10s) and spammed
-            // the log with identical "Discovered 1 hole trigger(s)" lines.
+            // Log only on change.
             if (cachedHoles.Count > 0)
             {
                 bool changed = cachedHoles.Count != lastLoggedHoleCount ||

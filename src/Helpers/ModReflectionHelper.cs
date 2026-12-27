@@ -148,8 +148,7 @@ internal static class ModReflectionHelper
     // Defensive fallback cascades: try each candidate name in order, return the first
     // non-null match. Callers should cache the returned MemberInfo in their own fields
     // (the individual-name cache above makes repeated probes cheap anyway). Used to
-    // survive game updates that rename methods/fields between patches, e.g. the
-    // PlayerMovement SetYaw cascade: SetYaw -> SetAimYaw -> SetFacingAngle -> ...
+    // survive game updates that rename methods/fields between patches.
 
     internal static FieldInfo GetFieldCascade(Type instanceType, string label, params string[] candidateNames)
     {

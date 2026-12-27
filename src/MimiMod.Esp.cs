@@ -63,9 +63,8 @@ public partial class SuperBattleBalls
     private readonly List<EspEntry> espEntries = new List<EspEntry>(32);
     private readonly Plane[] espFrustumPlanes = new Plane[6];
 
-    // Per-target bounds renderer cache. Key = instance id of the
-    // LockOnTarget transform root, value = chosen Renderer reference OR
-    // a synthetic bounds closure.
+    // Per-target bounds caches. Key = instance id of the LockOnTarget
+    // transform root, value = chosen Renderer or Collider.
     private readonly Dictionary<int, Renderer> espBoundsRendererCache = new Dictionary<int, Renderer>();
     private readonly Dictionary<int, Collider> espBoundsColliderCache = new Dictionary<int, Collider>();
 

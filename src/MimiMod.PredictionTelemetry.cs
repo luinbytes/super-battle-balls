@@ -20,8 +20,7 @@ public partial class SuperBattleBalls
     //      - applied power, pitch, swing-power multiplier
     //
     //   2. Each frame after release, watch the ball:
-    //      - record the first ground-impact position (when ballY <= holeY
-    //        and velocity.y < 0, matching SimulateBallLandingPoint's termination)
+    //      - record the first ground impact (velocity.y sign change: falling, then not)
     //      - wait until the ball comes to rest (velocity < 0.15)
     //
     //   3. When the ball stops, compute:

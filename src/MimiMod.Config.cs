@@ -343,7 +343,7 @@ public partial class SuperBattleBalls
         if (includeComments)
         {
             builder.AppendLine("# SuperBattleBalls config");
-            builder.AppendLine("# Edits via the in-game settings GUI (default F8) persist back here.");
+            builder.AppendLine("# Edits via the in-game settings GUI (default Insert) persist back here.");
             builder.AppendLine();
         }
         builder.AppendLine("assist_toggle_key=" + assistToggleKeyName);

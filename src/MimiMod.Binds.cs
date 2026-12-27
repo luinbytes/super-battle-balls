@@ -117,8 +117,7 @@ public partial class SuperBattleBalls
         listeningBindName = null;
     }
 
-    // Called every frame from HandleKeyboardShortcuts. Replaces the
-    // per-bind WasConfiguredKeyPressed calls with a unified state machine.
+    // Called every frame from HandleKeyboardShortcuts.
     internal void TickBinds()
     {
         EnsureBindsRegistered();

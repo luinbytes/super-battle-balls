@@ -948,16 +948,8 @@ public partial class SuperBattleBalls
 
     private IEnumerable EnumerateActiveLockOnTargets()
     {
-        // E26: Originally walked `LockOnTargetUiManager.activeTargets` which
-        // is only populated with targets the game currently renders a lock-on
-        // marker for. In a normal gameplay scenario the dict is often empty
-        // even when there ARE enemies/dummies in the scene — we'd never find
-        // a target and the aimbot would silently no-op.
-        //
-        // Fix: scan ALL `LockOnTarget` MonoBehaviour instances in the scene
-        // directly. That's every registered lock-on-able entity: enemies,
-        // dummies, mines, coins, etc. Cheaper than you'd think — there are
-        // typically <20 in a lobby. Then our cone + range filter narrows it.
+        // Scan every LockOnTarget in the scene: LockOnTargetUiManager.activeTargets
+        // only holds targets with a drawn marker, so it is often empty.
         if (cachedLockOnTargetType == null) return null;
 
         UnityEngine.Object[] targets;
@@ -1068,9 +1060,8 @@ public partial class SuperBattleBalls
     //   - weaponAssistTargetPlayers: match any transform owning a PlayerInfo
     //   - weaponAssistTargetDummies: match any TargetDummy component
     //   - weaponAssistTargetMines:   match any Landmine component
-    // Unknown types (coins, pickups, etc.) default to ALLOWED so we don't
-    // silently exclude everything new. Uses GetComponentInParent so targets
-    // whose LockOnTarget sits on a child collider still resolve correctly.
+    // Unknown types (coins, pickups, etc.) are rejected. Uses GetComponentInParent so
+    // targets whose LockOnTarget sits on a child collider still resolve correctly.
     private bool IsTargetTypeAllowed(object targetObj)
     {
         var comp = targetObj as Component;

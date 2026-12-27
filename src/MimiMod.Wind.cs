@@ -31,16 +31,6 @@ public partial class SuperBattleBalls
     // Ball-side: WindHittableSettings + ShouldApplyWind gate per-hittable. We
     // don't need to touch those — they only govern whether the *game* applies
     // wind, not whether our prediction should. We always predict wind effects.
-    //
-    // Why our first attempt failed: we used a hardcoded WIND_COEFF=0.08f that
-    // was tuned for our old custom simulator, not Mimi's forward sim. Mimi's
-    // sim integrates velocity explicitly with gravity + drag — wind needs to
-    // be scaled to match the game's actual wind-to-velocity conversion.
-    //
-    // Fix: read a user-tunable windStrength coefficient from config + the
-    // settings GUI, and multiply it by the game-provided wind vector. The
-    // user can adjust it live until predicted and actual shots agree. Default
-    // value (1.0f) is high enough to be clearly visible.
 
     private bool windReflectionInitialized;
     private Type cachedWindManagerType;

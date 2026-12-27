@@ -14,12 +14,7 @@ public partial class SuperBattleBalls
 
     public override void OnUpdate()
     {
-        // E25: per-call diagnostic try/catches. The old single-outer-catch
-        // turned zero-rva exceptions anywhere in the tick into a generic
-        // "OnUpdate swallowed X" log, giving us no way to isolate the bad
-        // call. Now each major sub-call is wrapped individually and logs
-        // its name on first throw. Rate-limited via onUpdateErrorTimestamps
-        // so the log isn't drowned in spam.
+        // Each call is guarded separately so that a throw is logged with its name.
         float currentTime = Time.time;
         TickGuarded("InvalidateResolvedContextIfLost", InvalidateResolvedContextIfLost);
         TickGuarded("HandleInput", HandleInput);
@@ -134,10 +129,6 @@ public partial class SuperBattleBalls
             return;
         }
 
-        // E31b: unified bind system. Replaces the per-bind WasConfiguredKeyPressed
-        // fan-out. Single tick walks every registered bind, supports per-bind
-        // Hold/Toggle/Released, and also handles the listening state for GUI
-        // rebinding.
         TickGuarded("kb.binds", TickBinds);
         TickGuarded("kb.settingsGui", UpdateSettingsGuiHotkey);
     }
