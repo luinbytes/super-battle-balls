@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 
@@ -38,14 +37,12 @@ public partial class SuperBattleBalls
         public BindActivationMode Mode;
         public bool SupportsHoldModes;  // if false, GUI hides Hold/Released
         public Action<bool> OnStateChange; // called when derived state flips
-        public bool StateOwnedByBind;   // true for Hold/Released — we drive it
         public bool LastDerivedState;
     }
 
     private readonly Dictionary<string, BindInfo> binds = new Dictionary<string, BindInfo>();
     private bool bindsRegistered;
     private string listeningBindName;           // non-null → capturing next key
-    private double listeningBindStartedAt;
 
     internal void EnsureBindsRegistered()
     {
@@ -94,16 +91,8 @@ public partial class SuperBattleBalls
             Mode = initialMode,
             SupportsHoldModes = supportsHold,
             OnStateChange = onChange,
-            StateOwnedByBind = initialMode != BindActivationMode.Toggle,
             LastDerivedState = false,
         };
-    }
-
-    internal BindInfo GetBind(string name)
-    {
-        EnsureBindsRegistered();
-        BindInfo info;
-        return binds.TryGetValue(name, out info) ? info : null;
     }
 
     internal IEnumerable<BindInfo> AllBinds()
@@ -115,7 +104,6 @@ public partial class SuperBattleBalls
     internal void BeginRebind(string name)
     {
         listeningBindName = name;
-        listeningBindStartedAt = Time.realtimeSinceStartupAsDouble;
         MelonLoader.MelonLogger.Msg($"[SuperBattleBalls] Rebind: listening for next key for '{name}'...");
     }
 

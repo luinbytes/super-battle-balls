@@ -459,33 +459,6 @@ public partial class SuperBattleBalls
         }
     }
 
-    /// <summary>
-    /// Exact game launch-speed formula: launchSpeed = power * MaxPowerSwingHitSpeed * MatchSetupRules.SwingPower.
-    /// Replaces Mimi's piecewise-linear EstimateLaunchSpeedFromPower guess.
-    /// Reuses Mimi's TryGetServerSwingPowerMultiplier (defined in MimiMod.Trajectory.cs)
-    /// for the per-match multiplier.
-    /// </summary>
-    internal float GetGameAccurateLaunchSpeed(float power, bool isPutt = false)
-    {
-        float maxSpeed = isPutt ? cachedBallMaxPuttHitSpeed : cachedBallMaxSwingHitSpeed;
-        float mul;
-        if (!TryGetServerSwingPowerMultiplier(out mul)) mul = 1f;
-        return Mathf.Max(0f, power) * maxSpeed * mul;
-    }
-
-    /// <summary>
-    /// Inverse of GetGameAccurateLaunchSpeed: find the power needed to reach a given launch speed.
-    /// </summary>
-    internal float GetGameAccuratePowerFromLaunchSpeed(float speed, bool isPutt = false)
-    {
-        float maxSpeed = isPutt ? cachedBallMaxPuttHitSpeed : cachedBallMaxSwingHitSpeed;
-        float mul;
-        if (!TryGetServerSwingPowerMultiplier(out mul)) mul = 1f;
-        float denom = maxSpeed * mul;
-        if (denom < 0.0001f) return 1f;
-        return speed / denom;
-    }
-
     internal float GetBallWindFactor() => cachedBallWindFactor;
     internal float GetBallCrossWindFactor() => cachedBallCrossWindFactor;
     internal float GetBallMaxSwingHitSpeed() => cachedBallMaxSwingHitSpeed;

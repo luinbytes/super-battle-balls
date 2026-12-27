@@ -193,13 +193,7 @@ public partial class SuperBattleBalls
         float currentPower;
         bool isChargingSwing;
         bool isSwinging;
-        if (TryGetCurrentSwingValues(out currentPower, out swingPitch, out isChargingSwing, out isSwinging))
-        {
-            if (float.IsNaN(swingPitch) || float.IsInfinity(swingPitch))
-            {
-                swingPitch = idealSwingPitch;
-            }
-        }
+        TryGetCurrentSwingValues(out currentPower, out swingPitch, out isChargingSwing, out isSwinging);
 
         double targetTimestamp;
         float resolvedPower;
@@ -247,7 +241,7 @@ public partial class SuperBattleBalls
 
         float pitchRad = swingPitch * Mathf.Deg2Rad;
         Vector3 direction = horizontalDirection * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
-        return direction.sqrMagnitude < 0.0001f ? GetSwingDirection(swingPitch) : direction.normalized;
+        return direction.normalized;
     }
 
     private void BuildPredictedTrajectoryPoints(float shotPower, float swingPitch, List<Vector3> outputPoints)
@@ -672,27 +666,6 @@ public partial class SuperBattleBalls
             baseTarget.y = playerPosition.y;
         }
 
-        Vector3 shotForward = baseTarget - playerPosition;
-        shotForward.y = 0f;
-        if (shotForward.sqrMagnitude < 0.0001f && playerGolfer != null)
-        {
-            shotForward = playerGolfer.transform.forward;
-            shotForward.y = 0f;
-        }
-
-        if (shotForward.sqrMagnitude >= 0.0001f)
-        {
-            shotForward.Normalize();
-            Vector3 shotRight = Vector3.Cross(Vector3.up, shotForward).normalized;
-            baseTarget += shotRight * aimTargetOffsetLocal.x;
-            baseTarget += Vector3.up * aimTargetOffsetLocal.y;
-            baseTarget += shotForward * aimTargetOffsetLocal.z;
-        }
-        else
-        {
-            baseTarget += aimTargetOffsetLocal;
-        }
-
         return baseTarget;
     }
 
@@ -700,37 +673,6 @@ public partial class SuperBattleBalls
     {
         Transform referenceTransform = playerGolfer != null ? playerGolfer.transform : (playerMovement != null ? playerMovement.transform : null);
         return referenceTransform == null ? Vector3.zero : referenceTransform.TransformPoint(swingOriginLocalOffset);
-    }
-
-    private Vector3 GetSwingDirection(float pitch)
-    {
-        if (playerGolfer == null)
-        {
-            return Vector3.forward;
-        }
-
-        Vector3 forward = playerGolfer.transform.forward;
-        float pitchRad = pitch * Mathf.Deg2Rad;
-        Vector3 horizontal = new Vector3(forward.x, 0f, forward.z).normalized;
-        if (horizontal.sqrMagnitude < 0.0001f)
-        {
-            horizontal = Vector3.forward;
-        }
-
-        Vector3 direction = horizontal * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
-        return direction.normalized;
-    }
-
-    private float EstimateLaunchSpeedFromPower(float power)
-    {
-        float modelSpeedAtReference = EvaluatePiecewiseLinear(Mathf.Clamp(power, 0.05f, 2f), launchModelPowers, launchModelSpeeds);
-        float currentSrvMul;
-        if (!TryGetServerSwingPowerMultiplier(out currentSrvMul))
-        {
-            currentSrvMul = 1f;
-        }
-
-        return modelSpeedAtReference * Mathf.Max(0.01f, currentSrvMul / Mathf.Max(0.01f, launchModelReferenceSrvMul));
     }
 
     private float EstimatePowerFromLaunchSpeed(float speed)
@@ -747,11 +689,6 @@ public partial class SuperBattleBalls
 
     private float EvaluatePiecewiseLinear(float x, float[] xs, float[] ys)
     {
-        if (xs == null || ys == null || xs.Length < 2 || ys.Length < 2 || xs.Length != ys.Length)
-        {
-            return x;
-        }
-
         int last = xs.Length - 1;
         if (x <= xs[0])
         {
@@ -1173,71 +1110,6 @@ public partial class SuperBattleBalls
         }
 
         solvedSpeed = bestSpeed;
-        return true;
-    }
-
-    // E10: 2D aim + speed compensation solver.
-    //
-    // The 1D speed-only solver (TrySolveLaunchSpeedWindAware) aims directly at
-    // the hole and finds the best power for that aim. Crosswind drift is never
-    // cancelled because the aim direction isn't touched. User reported the
-    // ball lands "slightly left of the hole" in a left-blowing crosswind —
-    // exactly what this solver produces.
-    //
-    // Fix: iteratively nudge the aim target by the landing miss vector so
-    // under wind the ball curves into the hole. Converges in 3–5 iterations
-    // because wind force is small relative to ball speed (near-linear response
-    // to aim changes). Emits both the compensated aim target AND the optimal
-    // speed so CalculateIdealSwingParameters can update currentAimTargetPosition
-    // — that propagates to Mimi's predicted trail, camera aim assist, and the
-    // release-power selection.
-    private bool TrySolveWindCompensatedAim(Vector3 shotOrigin, Vector3 holePos, float swingPitch,
-                                             out Vector3 compensatedAim, out float solvedSpeed)
-    {
-        compensatedAim = holePos;
-        solvedSpeed = 0f;
-
-        Vector3 wind = GetCachedWindVector();
-        float ballWF = GetBallWindFactor();
-        float ballCWF = GetBallCrossWindFactor();
-        float airDrag = GetRuntimeLinearAirDragFactor();
-
-        for (int iter = 0; iter < 6; iter++)
-        {
-            // Find best speed for the *current* compensated aim direction.
-            if (!TrySolveLaunchSpeedWindAware(shotOrigin, compensatedAim, swingPitch, out float iterSpeed))
-            {
-                return false;
-            }
-            solvedSpeed = iterSpeed;
-
-            // Forward-sim at that speed to see where the ball *actually* lands.
-            Vector3 horizToAim = compensatedAim - shotOrigin;
-            horizToAim.y = 0f;
-            if (horizToAim.sqrMagnitude < 0.0001f) return true;
-            Vector3 aimDirHoriz = horizToAim.normalized;
-            float pitchRad = swingPitch * Mathf.Deg2Rad;
-            Vector3 launchDir = aimDirHoriz * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
-            Vector3 landing = SimulateBallLandingPoint(shotOrigin, launchDir, iterSpeed,
-                                                       wind, ballWF, ballCWF, airDrag, holePos.y);
-
-            // Horizontal miss — we ignore Y because the landing sim already
-            // terminates at holePos.y on the way down.
-            Vector3 miss = holePos - landing;
-            miss.y = 0f;
-            float missSq = miss.sqrMagnitude;
-            if (missSq < 0.25f) // < 0.5m from hole center
-            {
-                return true;
-            }
-
-            // Nudge aim by the full miss vector. Damping wasn't needed in
-            // practice — the wind response is close enough to linear that a
-            // single-step correction converges within 3 iterations.
-            compensatedAim += miss;
-        }
-
-        // Didn't converge but last iteration is close enough for gameplay.
         return true;
     }
 
@@ -1869,7 +1741,6 @@ public partial class SuperBattleBalls
             // aim by the resulting miss vector and re-run the 1D solver once.
             // No loop, no accumulation.
             RefreshBallWindFactors();
-            RefreshBallPhysicsMaterial();
             Vector3 rawHoleTarget = currentAimTargetPosition;
             float physicsPower;
             if (TrySolveAimAndSpeedSinglePass(shotOrigin, rawHoleTarget, idealSwingPitch,

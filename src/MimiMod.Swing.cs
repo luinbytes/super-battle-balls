@@ -283,7 +283,6 @@ public partial class SuperBattleBalls
         {
         }
 
-        lastObservedSwingPower = appliedPower;
         return true;
     }
 
@@ -391,7 +390,6 @@ public partial class SuperBattleBalls
             bool chargeActive = isLeftMousePressed && (isChargingSwing || (autoChargeSequenceStarted && currentPower > 0.005f));
             if (!chargeActive)
             {
-                lastObservedSwingPower = 0f;
                 return;
             }
 
@@ -408,7 +406,6 @@ public partial class SuperBattleBalls
                 if (livePower + 0.005f < targetPower)
                 {
                     // Not yet at optimal — let the player keep charging.
-                    lastObservedSwingPower = livePower;
                     return;
                 }
 
@@ -419,7 +416,6 @@ public partial class SuperBattleBalls
                     FreezePredictedTrajectorySnapshot(livePower, currentPitch);
                     CaptureShotTelemetry(livePower, currentPitch);
                 }
-                lastObservedSwingPower = livePower;
                 return;
             }
 
@@ -449,7 +445,6 @@ public partial class SuperBattleBalls
                 CaptureShotTelemetry(appliedPower, currentPitch);
             }
 
-            lastObservedSwingPower = appliedPower;
         }
         catch
         {

@@ -95,7 +95,7 @@ public partial class SuperBattleBalls
 
             if (tmType == null || tlsType == null)
             {
-                MelonLogger.Warning("[SuperBattleBalls] TerrainManager/TerrainLayerSettings not found — falling back to ball physics material");
+                MelonLogger.Warning("[SuperBattleBalls] TerrainManager/TerrainLayerSettings not found — using default bounce and friction values");
                 return;
             }
 
@@ -333,11 +333,6 @@ public partial class SuperBattleBalls
     /// </summary>
     internal bool IsPositionInHole(Vector3 ballPos)
     {
-        if (cachedHoles.Count == 0)
-        {
-            return false;
-        }
-
         for (int i = 0; i < cachedHoles.Count; i++)
         {
             HoleBounds h = cachedHoles[i];

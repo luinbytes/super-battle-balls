@@ -35,12 +35,10 @@ public partial class SuperBattleBalls
     private bool physicsReflectionInitialized;
 
     // ItemSettings (static singleton)
-    private object cachedItemSettingsInstance;
     private float cachedRocketDriverBaseNormalizedSwingPower = 0.25f;
     private float cachedRocketDriverFullNormalizedSwingPower = 1.15f;
 
     // GolfBallSettings (static singleton)
-    private object cachedGolfBallSettingsInstance;
     private float cachedRocketDriverAirDragFactor = 0.00025f;
     private float cachedGroundFullStopMaxPitch = 5f;
     private float cachedGroundFullRollMinPitch = 20f;
@@ -133,60 +131,6 @@ public partial class SuperBattleBalls
         return cachedBallGroundableMask;
     }
 
-    // Ball's Unity PhysicsMaterial — bounce + friction coefficients.
-    // Read directly from the ball's SphereCollider.sharedMaterial. Since
-    // GolfBall.OnCollisionEnter doesn't apply bounce in managed code, all
-    // bouncing is driven by Unity's physics engine via this material. To
-    // replicate it in the forward sim we read the values at runtime.
-    private bool ballPhysicsMaterialInitialized;
-    private Collider cachedBallCollider;
-    private float cachedBallBounciness = 0.35f;          // typical Unity default
-    private float cachedBallDynamicFriction = 0.6f;
-    private float cachedBallStaticFriction = 0.6f;
-    private int cachedBallBounceCombine = 0;             // 0 = Average
-    private int cachedBallFrictionCombine = 0;
-
-    internal void RefreshBallPhysicsMaterial()
-    {
-        if (golfBall == null) return;
-
-        // Only re-read when the ball reference changes.
-        if (ballPhysicsMaterialInitialized &&
-            cachedBallCollider != null &&
-            ReferenceEquals(cachedBallCollider.gameObject, golfBall.gameObject))
-        {
-            return;
-        }
-
-        try
-        {
-            Collider[] colliders = golfBall.gameObject.GetComponents<Collider>();
-            for (int i = 0; i < colliders.Length; i++)
-            {
-                Collider c = colliders[i];
-                if (c == null || c.isTrigger) continue;
-                cachedBallCollider = c;
-                PhysicsMaterial mat = c.sharedMaterial;
-                if (mat != null)
-                {
-                    cachedBallBounciness = mat.bounciness;
-                    cachedBallDynamicFriction = mat.dynamicFriction;
-                    cachedBallStaticFriction = mat.staticFriction;
-                    cachedBallBounceCombine = (int)mat.bounceCombine;
-                    cachedBallFrictionCombine = (int)mat.frictionCombine;
-                }
-                break;
-            }
-            ballPhysicsMaterialInitialized = true;
-
-            MelonLogger.Msg($"[SuperBattleBalls] Ball physics material: bounciness={cachedBallBounciness:F3} dynamicFriction={cachedBallDynamicFriction:F3}");
-        }
-        catch { }
-    }
-
-    internal float GetBallBounciness() => cachedBallBounciness;
-    internal float GetBallDynamicFriction() => cachedBallDynamicFriction;
-
     internal void EnsurePhysicsReflectionInitialized()
     {
         if (physicsReflectionInitialized)
@@ -219,7 +163,6 @@ public partial class SuperBattleBalls
             object itemSettings = ReadStaticMember(gmType, "ItemSettings");
             if (itemSettings != null)
             {
-                cachedItemSettingsInstance = itemSettings;
                 Type isType = itemSettings.GetType();
                 ReadFloatProp(isType, itemSettings, "RocketDriverBaseNormalizedSwingPower", ref cachedRocketDriverBaseNormalizedSwingPower);
                 ReadFloatProp(isType, itemSettings, "RocketDriverFullNormalizedSwingPower", ref cachedRocketDriverFullNormalizedSwingPower);
@@ -236,7 +179,6 @@ public partial class SuperBattleBalls
             object gbs = ReadStaticMember(gmType, "GolfBallSettings");
             if (gbs != null)
             {
-                cachedGolfBallSettingsInstance = gbs;
                 Type gbsType = gbs.GetType();
                 ReadFloatProp(gbsType, gbs, "RocketDriverSwingLinearAirDragFactor", ref cachedRocketDriverAirDragFactor);
                 ReadFloatProp(gbsType, gbs, "GroundFullStopMaxPitch", ref cachedGroundFullStopMaxPitch);

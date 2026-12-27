@@ -204,9 +204,7 @@ public partial class SuperBattleBalls
     {
         if (hadResolvedPlayerContext &&
             (playerMovement == null ||
-             playerGolfer == null ||
-             playerMovement.gameObject == null ||
-             playerGolfer.gameObject == null))
+              playerGolfer == null))
         {
             playerFound = false;
             playerMovement = null;
@@ -236,7 +234,6 @@ public partial class SuperBattleBalls
         autoChargeSequenceStarted = false;
         nextTryStartChargingTime = 0f;
         lastAutoSwingReleaseFrame = -1;
-        lastObservedSwingPower = 0f;
     }
 
     private void ClearRuntimeState()

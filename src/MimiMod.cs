@@ -63,7 +63,6 @@ public partial class SuperBattleBalls : MelonMod
     private bool lastSolverConverged;
     private Vector3 lastSolverCompensatedAim;
     private float lastSolverSpeedMps;
-    private Vector3 aimTargetOffsetLocal = Vector3.zero;
     private readonly Vector3 swingOriginLocalOffset = new Vector3(0.86f, 0.05f, -0.12f);
 
     private string cachedLocalPlayerDisplayName = "";
@@ -138,7 +137,6 @@ public partial class SuperBattleBalls : MelonMod
     private MethodInfo cachedTryStartChargingSwingMethod;
     private MethodInfo cachedSetIsChargingSwingMethod;
     private MethodInfo cachedReleaseSwingChargeMethod;
-    private float lastObservedSwingPower;
 
     private readonly float[] launchModelPowers = new float[] { 0.10f, 0.50f, 1.00f, 1.15f };
     private readonly float[] launchModelSpeeds = new float[] { 17.000f, 85.000f, 170.000f, 195.500f };
@@ -237,17 +235,10 @@ public partial class SuperBattleBalls : MelonMod
     // CUSTOM inherits whatever was set previously.
     public enum AimbotMode { Off, Legit, Rage, Custom }
     public enum TargetSelectionMode { BestScore, ClosestToCrosshair, ClosestByDistance }
-    public enum AimbotActivation { Always, HoldKey }
     public enum AimbotSmoothingCurve { Linear, EaseOut, Spring }
 
     // Master switch — replaces the old `weaponAssistEnabled` bool.
     private AimbotMode aimbotMode = AimbotMode.Off;
-    private AimbotActivation aimbotActivation = AimbotActivation.Always;
-    private string aimbotActivationKeyName = "Mouse4";  // side-mouse button for hold-to-aim
-    private string aimbotActivationKeyLabel = "Mouse4";
-    private Key aimbotActivationKey = Key.None; // populated for keyboard-keys; mouse buttons handled separately
-    private bool aimbotActivationKeyIsMouse4 = true;    // default activation is Mouse4
-    private bool aimbotActivationKeyIsMouse5;
 
     // Target selection
     private TargetSelectionMode targetSelectionMode = TargetSelectionMode.BestScore;

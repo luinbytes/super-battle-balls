@@ -247,8 +247,6 @@ public partial class SuperBattleBalls
         UnityEngine.Object.DontDestroyOnLoad(shotPathObject);
         shotPathLine = shotPathObject.AddComponent<LineRenderer>();
         shotPathLine.positionCount = 0;
-        shotPathLine.startWidth = 0.06f;
-        shotPathLine.endWidth = 0.04f;
         shotPathLine.useWorldSpace = true;
         shotPathLine.numCapVertices = 10;
         shotPathLine.numCornerVertices = 10;
@@ -260,7 +258,6 @@ public partial class SuperBattleBalls
 
         Shader shader = Shader.Find("Sprites/Default");
         shotPathMaterial = new Material(shader);
-        shotPathMaterial.color = new Color(1f, 0.58f, 0.20f, 1f);
         shotPathMaterial.renderQueue = 5000;
         if (shotPathMaterial.HasProperty("_ZWrite"))
         {

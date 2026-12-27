@@ -6,7 +6,7 @@ public partial class SuperBattleBalls
     //
     // Used by both the settings window and the ESP overlay. All helpers are
     // safe to call from OnGUI Repaint; none allocate in steady state once
-    // textures/styles are warmed up via EnsureGuiKitReady().
+    // textures/styles are created.
     //
     // Philosophy (from the cheat-menu research pass):
     //   1. Pre-bake a 1x1 Texture2D PER color used in the GUI. Never allocate
@@ -18,7 +18,6 @@ public partial class SuperBattleBalls
     //      GUI.matrix around the call.
 
     private static Texture2D _guiKitWhiteTex;
-    private bool _guiKitReady;
 
     internal static Texture2D GuiKitWhite
     {
@@ -34,14 +33,6 @@ public partial class SuperBattleBalls
             }
             return _guiKitWhiteTex;
         }
-    }
-
-    internal void EnsureGuiKitReady()
-    {
-        if (_guiKitReady) return;
-        _guiKitReady = true;
-        // Touch the white tex to force-create on the main thread.
-        _ = GuiKitWhite;
     }
 
     // ── Primitives ────────────────────────────────────────────────────────────
@@ -146,12 +137,6 @@ public partial class SuperBattleBalls
             case TextAnchor.UpperCenter:
                 r = new Rect(gui.x - size.x * 0.5f, gui.y, size.x, size.y);
                 break;
-            case TextAnchor.LowerCenter:
-                r = new Rect(gui.x - size.x * 0.5f, gui.y - size.y, size.x, size.y);
-                break;
-            case TextAnchor.MiddleCenter:
-                r = new Rect(gui.x - size.x * 0.5f, gui.y - size.y * 0.5f, size.x, size.y);
-                break;
             default:
                 r = new Rect(gui.x, gui.y, size.x, size.y);
                 break;
@@ -163,8 +148,7 @@ public partial class SuperBattleBalls
 
     // Projects a world-space point into GUI pixel coordinates (top-left
     // origin). Returns false if the point is behind the camera or outside
-    // the viewport. For unclamped projection (tracers, off-screen points)
-    // use TryProjectWorldToGuiPointUnclamped.
+    // the viewport.
     internal static bool TryProjectWorldToGuiPoint(Vector3 world, Camera cam, out Vector2 gui)
     {
         gui = default;
@@ -174,18 +158,6 @@ public partial class SuperBattleBalls
         if (sp.x < 0f || sp.x > Screen.width) return false;
         if (sp.y < 0f || sp.y > Screen.height) return false;
         gui = new Vector2(sp.x, Screen.height - sp.y);
-        return true;
-    }
-
-    internal static bool TryProjectWorldToGuiPointUnclamped(Vector3 world, Camera cam, out Vector2 gui, out bool onScreen)
-    {
-        gui = default;
-        onScreen = false;
-        if (cam == null) return false;
-        Vector3 sp = cam.WorldToScreenPoint(world);
-        if (sp.z <= 0.01f) return false;
-        gui = new Vector2(sp.x, Screen.height - sp.y);
-        onScreen = sp.x >= 0f && sp.x <= Screen.width && sp.y >= 0f && sp.y <= Screen.height;
         return true;
     }
 

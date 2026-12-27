@@ -86,13 +86,6 @@ public partial class SuperBattleBalls
             impactPreviewCamera = impactPreviewCameraObject.AddComponent<Camera>();
             impactPreviewCamera.enabled = false;
             impactPreviewCamera.depth = -100f;
-            impactPreviewCamera.targetTexture = impactPreviewTexture;
-            impactPreviewCamera.fieldOfView = impactPreviewFieldOfView;
-            impactPreviewCamera.nearClipPlane = 0.05f;
-            impactPreviewCamera.farClipPlane = 500f;
-            impactPreviewCamera.clearFlags = CameraClearFlags.Skybox;
-            impactPreviewCamera.backgroundColor = new Color(0.09f, 0.11f, 0.14f, 1f);
-            impactPreviewCamera.cullingMask = -1;
         }
 
         if (impactPreviewRawImage != null && impactPreviewRawImage.texture != impactPreviewTexture)
@@ -123,11 +116,6 @@ public partial class SuperBattleBalls
         }
 
         EnsureImpactPreviewResources();
-        if (impactPreviewCamera == null || impactPreviewTexture == null)
-        {
-            HideImpactPreview();
-            return;
-        }
 
         float currentTime = Time.unscaledTime;
         bool panelWasHidden = !impactPreviewPanelObject.activeSelf;
@@ -418,11 +406,6 @@ public partial class SuperBattleBalls
 
     private void SyncImpactPreviewCameraSettings(Camera referenceCamera)
     {
-        if (impactPreviewCamera == null)
-        {
-            return;
-        }
-
         if (referenceCamera != null)
         {
             impactPreviewCamera.clearFlags = referenceCamera.clearFlags;
