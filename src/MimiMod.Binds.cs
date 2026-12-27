@@ -74,10 +74,11 @@ public partial class SuperBattleBalls
         }
 
         // A restored aimbot is on before its key was pressed. A toggle's first press must turn it
-        // off, and a hold bind must turn it off until its key is held.
+        // off, and a hold bind must start off until its key is held.
         BindInfo aim;
         if (binds.TryGetValue("weapon_aim", out aim))
         {
+            if (aim.Mode == BindActivationMode.Hold && aimbotMode != AimbotMode.Off) ApplyAimbotMode(AimbotMode.Off);
             aim.LastDerivedState = aimbotMode != AimbotMode.Off;
         }
     }
