@@ -195,7 +195,7 @@ public partial class SuperBattleBalls
     {
         if (hadResolvedPlayerContext &&
             (playerMovement == null ||
-              playerGolfer == null))
+             playerGolfer == null))
         {
             playerFound = false;
             playerMovement = null;

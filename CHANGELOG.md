@@ -9,3 +9,4 @@ What's new. The first part of each section is for everyone; "Technical notes" is
 
 ### Technical notes
 - Synced the shared workflow files from luinbytes/workflow.
+- Removed code that nothing reached or read, including the never-working Mouse4 aimbot hold key listed in the README, and the per-second aimbot debug log lines.

@@ -656,7 +656,6 @@ namespace UnityEngine
         public PhysicsMaterialCombine frictionCombine { get; set; }
     }
 
-
     public class Collider : Component
     {
         public Bounds bounds => default;
@@ -914,7 +913,6 @@ namespace UnityEngine
     }
 
     public enum KeyCode { None = 0, Space = 32, Escape = 27, Return = 13 }
-
 }
 
 namespace UnityEngine.Rendering
@@ -930,4 +928,3 @@ namespace UnityEngine.Rendering
         Off = 0, On = 1, TwoSided = 2, ShadowsOnly = 3,
     }
 }
-
