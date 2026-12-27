@@ -131,7 +131,6 @@ The `CI=true` property flips the conditional `<ItemGroup>` in `SuperBattleBalls.
 ```
 src/
   MimiMod.cs                   — main partial class, reflection caches, field declarations
-  MimiMod.AntiCheat.cs         — anti-cheat related helpers
   MimiMod.AntiCheatBypass.cs   — kick-resistance layer
   MimiMod.Binds.cs             — unified bind system, rebinding capture, Hold/Toggle/Released state machine
   MimiMod.Camera.cs            — orbit-camera aim assist via reflection
@@ -144,7 +143,6 @@ src/
   MimiMod.GuiKit.cs            — shared IMGUI primitives (FillRect, BoxOutline, Line, LabelOutlined, world-to-gui projection)
   MimiMod.ImpactPreview.cs     — offscreen render-texture impact preview camera
   MimiMod.ItemSpawner.cs       — ItemType enum scan + CmdAddItem / ServerTryAddItem invoker
-  MimiMod.PitchSolver.cs       — analytic closed-form pitch / speed solver library
   MimiMod.PredictionTelemetry.cs — shot prediction CSV logger and live GUI
   MimiMod.Runtime.cs           — OnApplicationStart / OnUpdate / OnLateUpdate / OnGUI lifecycle
   MimiMod.SettingsGui.cs       — tabbed IMGUI settings window (Aim / Combat / Visuals / Physics / Data / Config)
