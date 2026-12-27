@@ -965,6 +965,7 @@ public partial class SuperBattleBalls
     {
         if (info.Mode == mode) return;
         info.Mode = mode;
+        configuredBindModes[info.Name] = mode;
         info.StateOwnedByBind = mode != BindActivationMode.Toggle;
         info.LastDerivedState = false;
     }

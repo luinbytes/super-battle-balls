@@ -395,6 +395,22 @@ public partial class SuperBattleBalls
 
     internal void SetAimbotMode(AimbotMode mode)
     {
+        ApplyAimbotMode(mode);
+
+        if (mode != AimbotMode.Off)
+        {
+            try { EnsureWeaponAssistReflectionInitialized(); }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[SuperBattleBalls] Weapon assist init threw {ex.GetType().Name}: {ex.Message} — reverting to Off");
+                aimbotMode = AimbotMode.Off;
+                weaponAssistRuntimeEnabled = false;
+            }
+        }
+    }
+
+    private void ApplyAimbotMode(AimbotMode mode)
+    {
         AimbotMode prev = aimbotMode;
         aimbotMode = mode;
         weaponAssistRuntimeEnabled = (mode != AimbotMode.Off);
@@ -448,17 +464,6 @@ public partial class SuperBattleBalls
             case AimbotMode.Off:
                 // Keep current settings — user is managing them manually.
                 break;
-        }
-
-        if (mode != AimbotMode.Off)
-        {
-            try { EnsureWeaponAssistReflectionInitialized(); }
-            catch (Exception ex)
-            {
-                MelonLogger.Warning($"[SuperBattleBalls] Weapon assist init threw {ex.GetType().Name}: {ex.Message} — reverting to Off");
-                aimbotMode = AimbotMode.Off;
-                weaponAssistRuntimeEnabled = false;
-            }
         }
     }
 
@@ -523,8 +528,9 @@ public partial class SuperBattleBalls
         weaponAssistOverrideAimValid = false;
 
         if (aimbotMode == AimbotMode.Off) return;
-        if (!weaponAssistReflectionAvailable) return;
         if (playerGolfer == null || playerMovement == null) return;
+        EnsureWeaponAssistReflectionInitialized(); // a mode restored from config has not done this yet
+        if (!weaponAssistReflectionAvailable) return;
 
         // E28: activation mode — LEGIT typically wants hold-to-aim, RAGE
         // wants always-on. Check the HoldKey state if HoldKey mode active.

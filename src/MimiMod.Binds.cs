@@ -65,6 +65,23 @@ public partial class SuperBattleBalls
         });
         RegisterBind("mine_assist", "Mine Pre-Arm", mineAssistToggleKey, BindActivationMode.Toggle, false, on => { if (mineAssistEnabled != on) ToggleMineAssist(); });
         RegisterBind("bunnyhop", "Bunnyhop", bunnyhopToggleKey, BindActivationMode.Toggle, true, on => { if (bunnyhopEnabled != on) ToggleBunnyhop(); });
+        SyncBindsWithConfig();
+    }
+
+    // Puts the loaded modes on the binds. Does nothing until they are registered.
+    private void SyncBindsWithConfig()
+    {
+        foreach (BindInfo info in binds.Values)
+        {
+            if (info.SupportsHoldModes) SetBindMode(info, ConfiguredBindMode(info.Name));
+        }
+
+        // A restored aimbot is on before its key was pressed, so the first press must turn it off.
+        BindInfo aim;
+        if (binds.TryGetValue("weapon_aim", out aim) && aim.Mode == BindActivationMode.Toggle)
+        {
+            aim.LastDerivedState = aimbotMode != AimbotMode.Off;
+        }
     }
 
     private void RegisterBind(string name, string display, Key initialKey, BindActivationMode initialMode, bool supportsHold, Action<bool> onChange)
@@ -167,6 +184,8 @@ public partial class SuperBattleBalls
             ButtonControl ctrl = null;
             try { ctrl = kb[info.Key]; } catch { continue; }
             if (ctrl == null) continue;
+            // A saved Released bind is "on" from launch, before the features have a player to act on.
+            if (info.Mode != BindActivationMode.Toggle && (playerGolfer == null || playerMovement == null)) continue;
 
             bool desiredState;
             switch (info.Mode)
@@ -206,20 +225,20 @@ public partial class SuperBattleBalls
     }
 
     // Mirror the captured key back into the legacy Key fields so other
-    // code that still reads them directly stays in sync.
+    // code that still reads them directly, and SAVE CONFIG, stay in sync.
     private void SyncLegacyKeyField(string name, Key k)
     {
         switch (name)
         {
-            case "settings_gui": settingsGuiKey = k; settingsGuiKeyLabel = k.ToString(); break;
-            case "assist": assistToggleKey = k; assistToggleKeyLabel = k.ToString(); break;
-            case "coffee": coffeeBoostKey = k; coffeeBoostKeyLabel = k.ToString(); break;
-            case "nearest_ball": nearestBallModeKey = k; nearestBallModeKeyLabel = k.ToString(); break;
-            case "unlock_cosmetics": unlockAllCosmeticsKey = k; unlockAllCosmeticsKeyLabel = k.ToString(); break;
-            case "shield": shieldToggleKey = k; shieldToggleKeyLabel = k.ToString(); break;
-            case "weapon_aim": weaponAssistToggleKey = k; weaponAssistToggleKeyLabel = k.ToString(); break;
-            case "mine_assist": mineAssistToggleKey = k; mineAssistToggleKeyLabel = k.ToString(); break;
-            case "bunnyhop": bunnyhopToggleKey = k; bunnyhopToggleKeyLabel = k.ToString(); break;
+            case "settings_gui": settingsGuiKey = k; settingsGuiKeyName = settingsGuiKeyLabel = k.ToString(); break;
+            case "assist": assistToggleKey = k; assistToggleKeyName = assistToggleKeyLabel = k.ToString(); break;
+            case "coffee": coffeeBoostKey = k; coffeeBoostKeyName = coffeeBoostKeyLabel = k.ToString(); break;
+            case "nearest_ball": nearestBallModeKey = k; nearestBallModeKeyName = nearestBallModeKeyLabel = k.ToString(); break;
+            case "unlock_cosmetics": unlockAllCosmeticsKey = k; unlockAllCosmeticsKeyName = unlockAllCosmeticsKeyLabel = k.ToString(); break;
+            case "shield": shieldToggleKey = k; shieldToggleKeyName = shieldToggleKeyLabel = k.ToString(); break;
+            case "weapon_aim": weaponAssistToggleKey = k; weaponAssistToggleKeyName = weaponAssistToggleKeyLabel = k.ToString(); break;
+            case "mine_assist": mineAssistToggleKey = k; mineAssistToggleKeyName = mineAssistToggleKeyLabel = k.ToString(); break;
+            case "bunnyhop": bunnyhopToggleKey = k; bunnyhopToggleKeyName = bunnyhopToggleKeyLabel = k.ToString(); break;
         }
     }
 }
